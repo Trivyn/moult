@@ -294,21 +294,24 @@ Caveats:
 
 ## Cost
 
-Measured for 0.3.0 with `cargo xtask size` (macOS arm64, rustc 1.98.1; numbers
-vary by target and toolchain). These measurements predate the verb generation API:
+Measured for 0.5.0 with `cargo xtask size` (macOS arm64, rustc 1.98.1; numbers
+vary by target and toolchain):
 
 | Measure | Value |
 |---|---|
 | Release binary size delta, `singularize` + `pluralize` linked, stripped | +0.61 MB |
 | Same, with `lemmatize` and `lemmas` also linked | +1.11 MB |
-| Clean build time, `-p moult`, debug | 0.5 s |
+| Same, with `third_person_singular` and `verb_readings` also linked | +1.16 MB |
+| Clean build time, `-p moult`, debug | 0.4 s |
 | Clean build time, `-p moult`, release | 0.6 s |
-| `.crate` size | 383 KB |
-| Source size of `src/` | 1.1 MB |
+| `.crate` size | 411 KB |
+| Source size of `src/` | 1.2 MB |
 
-The lemma tables are always compiled in. A program using only the noun functions
-does not link the verb, adjective or adverb lemma tables: the noun-only cost is
-unchanged from 0.2.0.
+All tables are always compiled in, and the linker drops what a program does not
+call. A program using only the noun functions does not link the verb, adjective
+or adverb lemma tables: the noun-only cost is unchanged from 0.2.0.
+`third_person_singular` and `verb_readings` add about 0.05 MB on top of
+lemmatization.
 
 ## Data
 
@@ -320,9 +323,11 @@ deliberate change, made separately from other work. `src/others.txt` lists the
 words ending in `s` that WordNet lists only under parts of speech other than
 noun, such as verbs, adjectives and adverbs ("perhaps", "besides", "alas"), so the opt-in unknown-word guess leaves them alone.
 
-The verb tables `VERB_PARTS` (which form a WordNet verb form is) and
-`VERB_EXTRA_FORMS` (verb forms WordNet does not list) are hand-written policy in
-`src/policy.rs`, checked against the data by the generator. They are Apache-2.0
+The verb tables `VERB_PARTS` (which forms a spelling moult already reaches can
+be: a WordNet verb form, a regular spelling such as "showed", or the lemma
+itself) and `VERB_EXTRA_FORMS` (spellings neither WordNet nor the suffix rules
+reach, such as "overate") are hand-written policy in `src/policy.rs`, checked
+against the data by the generator. They are Apache-2.0
 code, not derived data, and nothing from them enters `src/data.rs`.
 
 ## License

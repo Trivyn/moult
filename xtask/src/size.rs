@@ -23,6 +23,17 @@ const WITH_LEMMAS_MAIN: &str = r#"fn main() {
 }
 "#;
 
+const WITH_VERBS_MAIN: &str = r#"fn main() {
+    let word = std::env::args().nth(1).unwrap_or_else(|| "cities".to_string());
+    println!("{}", moult::singularize(&word));
+    println!("{}", moult::pluralize(&word));
+    println!("{}", moult::lemmatize(&word, moult::PartOfSpeech::Verb));
+    println!("{}", moult::lemmas(&word).len());
+    println!("{}", moult::third_person_singular(&word));
+    println!("{}", moult::verb_readings(&word).len());
+}
+"#;
+
 const WITHOUT_MAIN: &str = r#"fn main() {
     let word = std::env::args().nth(1).unwrap_or_else(|| "cities".to_string());
     println!("{word}");
@@ -131,7 +142,7 @@ pub fn run() -> Result<(), String> {
     let probes = root.join("target/size-probe");
     fs::create_dir_all(&probes).map_err(|e| e.to_string())?;
 
-    // 1. Binary cost of the two probes.
+    // 1. Binary cost of the probes.
     let bin_target = probes.join("bin-target");
     let with = probe_binary(&probes, "with", WITH_MAIN, Some(&root), &bin_target)?;
     let without = probe_binary(&probes, "without", WITHOUT_MAIN, None, &bin_target)?;
@@ -144,6 +155,14 @@ pub fn run() -> Result<(), String> {
         &bin_target,
     )?;
     let lemma_delta = with_lemmas as i64 - without as i64;
+    let with_verbs = probe_binary(
+        &probes,
+        "with-verbs",
+        WITH_VERBS_MAIN,
+        Some(&root),
+        &bin_target,
+    )?;
+    let verb_delta = with_verbs as i64 - without as i64;
 
     // 2. Clean compile times.
     let build_target = probes.join("build");
@@ -197,6 +216,14 @@ pub fn run() -> Result<(), String> {
     println!(
         "  lemma delta     {lemma_delta:>12} bytes  {:>7.2} MB  (singularize + pluralize + lemmatize + lemmas)",
         lemma_delta as f64 / 1_000_000.0
+    );
+    println!(
+        "  with verbs      {with_verbs:>12} bytes  {:>7.2} MB",
+        mb(with_verbs)
+    );
+    println!(
+        "  verb delta      {verb_delta:>12} bytes  {:>7.2} MB  (the above + third_person_singular + verb_readings)",
+        verb_delta as f64 / 1_000_000.0
     );
     println!();
     println!("compile time: clean `cargo build -p moult`");
