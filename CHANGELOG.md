@@ -38,6 +38,10 @@ copied into the annotated release-tag notes.
 - The dev-only `tools/agid-diff/` differential against the Automatically
   Generated Inflection Database (not shipped, not run in CI). Its results
   are in `tools/agid-diff/DIFFERENCES.md`.
+- `cargo xtask size` measures a third probe that also links
+  `third_person_singular` and `verb_readings`. The README's Cost section is
+  re-measured for 0.5.0: +1.16 MB with every function linked, against +1.11 MB
+  for lemmatization alone; the noun-only cost is unchanged.
 
 ### Changed
 
