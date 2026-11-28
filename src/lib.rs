@@ -1,7 +1,9 @@
 //! English inflection and lemmatization checked against a dictionary.
 //!
 //! `moult` turns an English noun into its singular or plural form, forms the
-//! third person singular present of a verb, and finds dictionary lemmas. Suffix
+//! third person singular present of a verb, finds dictionary lemmas, and says
+//! which forms of a verb a spelling can be ("shown" is the past participle of
+//! "show"). Suffix
 //! rules alone over-fire ("waves" → "wafe", "police" → "polouse") or
 //! under-fire ("analysis" → "analysi"). When singularizing, `moult` accepts a
 //! suffix rule's output only when it is a noun [Open English WordNet] knows,
@@ -223,8 +225,9 @@
 //! noun reading; a lemma of that part of speech for the others) or an
 //! [`Inflector`] override; the input itself need not be listed ("hating"
 //! gives "hate" and "hat"). A known lemma lists itself, so a word with no
-//! candidates is one that no WordNet form, suffix rule or override connects
-//! to a lemma of that part of speech.
+//! candidates is one that no WordNet form, suffix rule, policy-listed verb
+//! form (`VERB_EXTRA_FORMS`) or override connects to a lemma of that part of
+//! speech.
 //!
 //! The candidates of one part of speech come in this order, and a lemma
 //! repeated as the same part of speech keeps its first position:
@@ -233,7 +236,8 @@
 //! 2. the curated choice for a form with more than one reading ("lay" → "lay"
 //!    as a verb, which is also the past tense of "lie");
 //! 3. the forms WordNet lists ("made" → "make", "better" → "good", "found" →
-//!    "find"), in table order;
+//!    "find"), in table order, then, for verbs, the few forms the policy
+//!    adds that WordNet does not list ("overate" → "overeat");
 //! 4. the suffix rules, when the stem is a lemma of that part of speech:
 //!    `-ies`, `-ied` and `-ying` ("carries", "carried", "dying"), `-es` and
 //!    `-s`, `-ed` and `-ing` to the stem or to the stem plus `e` or without a
@@ -288,6 +292,71 @@
 //! assert_eq!(moult::lemmatize("better", Adverb), "well");
 //! ```
 //!
+//! # Verb readings
+//!
+//! [`verb_readings`] says what a verb spelling can be. A [`VerbReading`] is a
+//! lemma (lower case, like [`Lemma::text`]) and the [`VerbForms`] set of forms
+//! the spelling can be as a form of that lemma: [`Base`](VerbForm::Base),
+//! [`Present`](VerbForm::Present) (the present other than the third person
+//! singular: "take", "am", "are"),
+//! [`ThirdPersonSingular`](VerbForm::ThirdPersonSingular),
+//! [`Past`](VerbForm::Past), [`PastParticiple`](VerbForm::PastParticiple) and
+//! [`PresentParticiple`](VerbForm::PresentParticiple). The candidates and their
+//! order are those of [`lemmas_for`] with [`PartOfSpeech::Verb`], minus any
+//! candidate with no reading. A word can have several readings ("saw" is a
+//! past of "see", and the base or present of "saw").
+//!
+//! Each candidate lemma `L` of the lower-cased word `K` resolves in this order:
+//!
+//! 1. **Listed pair**: a row for `(L, K)` in the policy's `VERB_PARTS` table is
+//!    exact: its forms are the answer, and nothing is added. This is where the
+//!    irregular and zero-change verbs live ("took" is only a past, "shown"
+//!    only a past participle, "cut" is base, present, past and past
+//!    participle). A form WordNet does not list ("overate" for "overeat")
+//!    comes from the extension layer, `VERB_EXTRA_FORMS`, which is looked up
+//!    next and is exact in the same way.
+//! 2. **Shape**: otherwise, `K == L` is base and present; `K` ending in `ing`
+//!    (and not `L`) is a present participle; `K` equal to the inflector's own
+//!    [`third_person_singular`] of `L` (overrides included) is a third person
+//!    singular; and `K` ending in `ed` (and not `L`) is a past and a past
+//!    participle, **unless** `L` has any past or past participle row in either
+//!    table. That blocking rule stops "taked" reading as a past of "take", and
+//!    is why a verb with irregular forms also lists its regular ones
+//!    ("showed", "hanged").
+//! 3. A candidate whose result is empty is left out: "taked" has no readings.
+//!
+//! Nothing is guessed. Every lemma is a [`lemmas_for`] candidate, so it is a
+//! WordNet verb or an [`Inflector`] override, and the
+//! [`guess_unknown`](InflectorBuilder::guess_unknown) setting never adds a
+//! reading. The function takes one word: input that contains whitespace has no
+//! readings. Lookup is case-insensitive, and [`VerbReading::lemma`] is lower
+//! case. `VERB_EXTRA_FORMS` is the only source of verb spellings that neither
+//! WordNet's forms nor the suffix rules reach; the generated tables stay
+//! WordNet-only.
+//!
+//! ```
+//! use moult::VerbForm::{self, *};
+//! let forms = |word: &str| -> Vec<(&str, Vec<VerbForm>)> {
+//!     moult::verb_readings(word).map(|r| (r.lemma, r.forms.iter().collect())).collect()
+//! };
+//! assert_eq!(forms("shown"), [("show", vec![PastParticiple])]);
+//! assert_eq!(forms("took"), [("take", vec![Past])]);
+//! assert_eq!(forms("walked"), [("walk", vec![Past, PastParticiple])]);
+//! assert_eq!(forms("cut"), [("cut", vec![Base, Present, Past, PastParticiple])]);
+//! assert_eq!(forms("saw"), [("see", vec![Past]), ("saw", vec![Base, Present])]);
+//! assert_eq!(forms("Shown"), forms("shown"));
+//! assert!(moult::verb_readings("taked").is_empty());
+//! assert!(moult::verb_readings("took the").is_empty());
+//! ```
+//!
+//! Known limitations. Readings are no more precise than the stem rules behind
+//! [`lemmas_for`]: "hated" is a past of "hate" and also reads as a past of the
+//! verb "hat", because those rules do not know about consonant doubling.
+//! Person and number are not modelled: "was" and "were" are both
+//! [`Past`](VerbForm::Past), and "am" and "are" are both
+//! [`Present`](VerbForm::Present). The readings recognise forms; they do not
+//! generate them ("make" gives no "made").
+//!
 //! # Case
 //!
 //! Inflection keeps the input's case pattern. The characters of the
@@ -304,7 +373,8 @@
 //! any other shape follows the word's case. Verbs always follow the input's
 //! case, including the suffix: "LIVE" → "LIVES", unlike "BOX" → "BOXes";
 //! "CARRY" → "CARRIES" and "BE" → "IS". All-caps capitalised-only verbs
-//! take an upper-case suffix too ("DJ" → "DJS").
+//! take an upper-case suffix too ("DJ" → "DJS"). Candidate lemmas
+//! ([`Lemma::text`]) and [`VerbReading::lemma`] are lower-case dictionary keys.
 //!
 //! [`singularize`], [`pluralize`] and [`third_person_singular`] read a single
 //! word; the phrase functions inflect the last word of a noun phrase or the
@@ -330,10 +400,14 @@ mod pos;
 mod resolve;
 mod rules;
 mod verb;
+mod verb_form;
+mod verb_reading;
 
 pub use inflector::{Inflector, InflectorBuilder, OverrideError};
 pub use lemma::{Lemma, Lemmas};
 pub use pos::PartOfSpeech;
+pub use verb_form::{VerbForm, VerbForms};
+pub use verb_reading::{VerbReading, VerbReadings};
 
 /// The inflector with no overrides, behind the free functions.
 static DEFAULT: Inflector = Inflector::new();
@@ -481,6 +555,23 @@ pub fn lemmas(word: &str) -> Lemmas<'static> {
 /// ```
 pub fn lemmas_for(word: &str, pos: PartOfSpeech) -> Lemmas<'static> {
     DEFAULT.lemmas_for(word, pos)
+}
+
+/// Each verb lemma `word` can be a form of, with the forms it can be as that
+/// lemma's form, in the order of [`lemmas_for`] with [`PartOfSpeech::Verb`].
+/// See [`Inflector::verb_readings`] and
+/// [Verb readings](crate#verb-readings).
+///
+/// ```
+/// use moult::VerbForm;
+/// let readings: Vec<_> = moult::verb_readings("saw").map(|r| r.lemma).collect();
+/// assert_eq!(readings, ["see", "saw"]);
+/// let shown = moult::verb_readings("shown").first().unwrap();
+/// assert_eq!(shown.lemma, "show");
+/// assert_eq!(shown.forms.iter().collect::<Vec<_>>(), [VerbForm::PastParticiple]);
+/// ```
+pub fn verb_readings(word: &str) -> VerbReadings<'static> {
+    DEFAULT.verb_readings(word)
 }
 
 /// The lemma of `word` as the part of speech `pos`, with the case of the

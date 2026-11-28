@@ -9,6 +9,10 @@ mod policy;
 mod pos;
 #[path = "../../src/rules.rs"]
 mod rules;
+// The generator uses only part of the runtime's set API.
+#[allow(dead_code)]
+#[path = "../../src/verb_form.rs"]
+mod verb_form;
 
 mod classes;
 mod fetch;
@@ -37,7 +41,7 @@ fn run_report() -> Result<(), String> {
     Ok(())
 }
 
-const USAGE: &str = "usage: cargo xtask report\n       cargo xtask gen-data [--check]\n       cargo xtask size\n       cargo xtask-inflect [--guess | --lemma | --lemma-candidates] < words.txt   (alias for `run -p xtask --features inflect -- inflect`)";
+const USAGE: &str = "usage: cargo xtask report\n       cargo xtask gen-data [--check]\n       cargo xtask size\n       cargo xtask-inflect [--guess | --lemma | --lemma-candidates | --verb-readings] < words.txt   (alias for `run -p xtask --features inflect -- inflect`)";
 
 /// Generation always refuses on an unclassified, stale or invalid policy entry.
 fn run_gen(check: bool) -> Result<(), String> {
@@ -50,7 +54,8 @@ fn run_gen(check: bool) -> Result<(), String> {
         .iter()
         .map(|v| v.iter().filter(|e| !e.classified).count())
         .sum::<usize>()
-        + an.l1.iter().filter(|e| !e.classified).count();
+        + an.l1.iter().filter(|e| !e.classified).count()
+        + an.verb_parts_unclassified.len();
     if unclassified > 0 || !an.problems.is_empty() {
         return Err(format!(
             "refusing to generate: {unclassified} unclassified and {} stale or invalid policy entries; run `cargo xtask report` and fix src/policy.rs",
@@ -78,6 +83,7 @@ fn main() -> ExitCode {
                 Some("--guess") => inflect::run(inflect::Mode::Noun { guess: true }),
                 Some("--lemma") => inflect::run(inflect::Mode::Lemma),
                 Some("--lemma-candidates") => inflect::run(inflect::Mode::LemmaCandidates),
+                Some("--verb-readings") => inflect::run(inflect::Mode::VerbReadings),
                 Some(_) => Err(USAGE.to_string()),
             }
         }

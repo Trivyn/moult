@@ -1,6 +1,6 @@
 # moult
 
-**English noun inflection, verb third-person-singular forms and lemmatization checked against a dictionary.**
+**English noun inflection, verb third-person-singular forms, lemmatization and verb readings checked against a dictionary.**
 
 ```rust
 assert_eq!(moult::singularize("waves"), "wave");
@@ -8,6 +8,7 @@ assert_eq!(moult::singularize("analysis"), "analysis");
 assert_eq!(moult::pluralize("criterion"), "criteria");
 assert_eq!(moult::third_person_singular("live"), "lives");
 assert_eq!(moult::lemmatize("made", moult::PartOfSpeech::Verb), "make");
+assert_eq!(moult::verb_readings("shown").first().unwrap().lemma, "show");
 ```
 
 Suffix rules alone get English plurals wrong in both directions. Some
@@ -40,6 +41,15 @@ The resolution order is documented in the crate docs on
 - A word WordNet knows as singular is unchanged.
 - A word no step above resolves is unchanged ("microservices" stays), unless
   the `Inflector` opts in with `guess_unknown(true)`.
+
+Verbs follow the same rule: a lemma candidate is always a WordNet verb (or an
+override), and a verb reading is a candidate plus the forms a hand-written,
+generator-checked policy table gives the spelling, or the regular suffix shape.
+Verb spellings that neither WordNet nor the suffix rules reach ("overate",
+"stricken") come from a small
+policy extension table, `VERB_EXTRA_FORMS`, in `src/policy.rs`. It is
+Apache-2.0 code like the other policy lists; the generated tables stay
+WordNet-only.
 
 Every answer is deterministic and, for singulars, checked against the dictionary;
 guessing happens only if you opt in. The crate has no dependencies, is
@@ -201,7 +211,8 @@ assert_eq!(moult::third_person_singular_phrase("  carry out\n"), "  carries out\
 
 It does not find a verb later in a phrase: choosing the verb when the phrase
 does not start with it is the caller's job. Words ending in punctuation stay
-unchanged. Past tense and past participles ("make" → "made") are not generated.
+unchanged. Past tense and past participles ("make" → "made") are not generated;
+they are only recognised (see [Verb readings](#verb-readings)).
 
 ## Lemmatization
 
@@ -222,7 +233,8 @@ assert_eq!(found.len(), 3);
 - Candidates are checked against WordNet: each one is a lemma of the part of
   speech being produced, or an `Inflector` override. The input itself need not
   be listed ("hating" is not, yet gives "hate" and "hat"). A word for which no
-  WordNet form or suffix rule reaches a lemma has no candidates, and
+  WordNet form, suffix rule or policy-listed verb form (`VERB_EXTRA_FORMS`)
+  reaches a lemma has no candidates, and
   `lemmatize` returns it unchanged. Lemmas are never guessed.
 - `lemmas` takes no part of speech and lists nouns, then verbs, adjectives and
   adverbs. That order is not a preference between parts of speech; use
@@ -238,7 +250,47 @@ assert_eq!(found.len(), 3);
   part of speech. A noun override acts as a singular/plural pair, so it also
   changes `pluralize` for that lemma.
 - For the third person singular present ("make" → "makes"), use
-  `third_person_singular`; past tense and past participles are not generated.
+  `third_person_singular`. Past tense and past participles are not generated,
+  but `lemmatize` and `lemmas_for` recognise them, and
+  [`verb_readings`](#verb-readings) says which form a spelling is.
+- For verbs, `lemmas_for` also reaches a few forms WordNet does not list
+  ("overate" → "overeat", "stricken" → "strike") from a policy table.
+
+## Verb readings
+
+`verb_readings` says which forms of a verb a spelling can be. Each reading is a
+lemma and a set of forms: base, present (the present other than the third
+person singular), third person singular, past, past participle and present
+participle. `lemmatize` can tell you "took" and "taken" both belong to "take";
+readings tell you "took" is the past and "taken" the past participle.
+
+```rust
+use moult::VerbForm::{self, *};
+let forms = |word: &str| -> Vec<(&str, Vec<VerbForm>)> {
+    moult::verb_readings(word).map(|r| (r.lemma, r.forms.iter().collect())).collect()
+};
+assert_eq!(forms("shown"), [("show", vec![PastParticiple])]);
+assert_eq!(forms("took"), [("take", vec![Past])]);
+assert_eq!(forms("walked"), [("walk", vec![Past, PastParticiple])]);
+assert_eq!(forms("cut"), [("cut", vec![Base, Present, Past, PastParticiple])]);
+assert_eq!(forms("saw"), [("see", vec![Past]), ("saw", vec![Base, Present])]);
+assert!(moult::verb_readings("taked").is_empty());
+```
+
+The candidates and their order are those of `lemmas_for(word, Verb)`, minus any
+with no reading. A pair listed in the policy table is exact; otherwise the
+spelling's shape decides (`-ing`, the third person singular, `-ed`), and a verb
+with irregular forms has no regular `-ed` reading, so "taked" has none. Nothing
+is guessed, `guess_unknown` has no effect, one word goes in, and the lemma is
+lower case. It is an `Inflector` method too.
+
+Caveats:
+
+- Readings are no more precise than the stem rules: "hated" is a past of "hate"
+  and also of the verb "hat", because the rules do not double consonants.
+- Person and number are not modelled: "was" and "were" are both past; "am" and
+  "are" are both present.
+- Forms are recognised, not generated: there is no "make" → "made".
 
 ## Cost
 
@@ -268,6 +320,11 @@ deliberate change, made separately from other work. `src/others.txt` lists the
 words ending in `s` that WordNet lists only under parts of speech other than
 noun, such as verbs, adjectives and adverbs ("perhaps", "besides", "alas"), so the opt-in unknown-word guess leaves them alone.
 
+The verb tables `VERB_PARTS` (which form a WordNet verb form is) and
+`VERB_EXTRA_FORMS` (verb forms WordNet does not list) are hand-written policy in
+`src/policy.rs`, checked against the data by the generator. They are Apache-2.0
+code, not derived data, and nothing from them enters `src/data.rs`.
+
 ## License
 
 The code is licensed under [Apache-2.0](LICENSE). That includes the curated
@@ -290,6 +347,7 @@ cargo xtask gen-data                # regenerate src/data.rs from the pinned rel
 cargo xtask gen-data --check        # fail if the committed tables are stale
 cargo xtask-inflect [--guess] < words.txt  # singularize/pluralize each line, as TSV (needs moult; see below)
 cargo xtask-inflect --lemma < words.txt    # lemmatize each line, per part of speech (--lemma-candidates lists them)
+cargo xtask-inflect --verb-readings < words.txt  # verb readings of each line
 cargo xtask size                    # binary and build-time cost
 ```
 
@@ -318,5 +376,11 @@ uv run --with nltk==3.9.2 python -I tools/nltk-diff/diff.py          # rewrite e
 uv run --with nltk==3.9.2 python -I tools/nltk-diff/diff.py --guess  # rewrite only expected-guess.tsv
 uv run --with nltk==3.9.2 python -I tools/nltk-diff/diff.py --check  # fail if either would change
 ```
+
+The AGID differential in `tools/agid-diff/` compares moult's verb readings (past
+and past participle) with the Automatically Generated Inflection Database for
+every WordNet verb AGID covers. It uses only the Python 3 standard library
+(`python3 -I tools/agid-diff/diff.py [--check]`); results are in
+`tools/agid-diff/DIFFERENCES.md`.
 
 Changes are recorded in [CHANGELOG.md](CHANGELOG.md).

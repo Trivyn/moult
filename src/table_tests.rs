@@ -772,3 +772,82 @@ fn others_words_offer_only_nouns_they_are_the_plural_of() {
     }
     assert!(with_reading > 0, "no OTHERS word has a noun reading");
 }
+
+/// Whether the suffix rules lead from `form` back to the verb `lemma`.
+fn is_rule_spelling(form: &str, lemma: &str) -> bool {
+    let mut hit = false;
+    crate::rules::verb_stems(form, &mut |stem| hit |= stem == lemma);
+    hit
+}
+
+#[test]
+fn verb_tables_are_well_formed() {
+    let parts: Vec<(&str, &str)> = policy::VERB_PARTS.iter().map(|r| (r.0, r.1)).collect();
+    assert!(is_strictly_sorted(&parts), "VERB_PARTS unsorted");
+    let extra: Vec<(&str, &str)> = policy::VERB_EXTRA_FORMS
+        .iter()
+        .map(|r| (r.0, r.1))
+        .collect();
+    assert!(is_strictly_sorted(&extra), "VERB_EXTRA_FORMS unsorted");
+    let is_form = |form: &str, lemma: &str| data::VERB_FORMS.contains(&(form, lemma));
+    for &(lemma, form, forms) in policy::VERB_PARTS {
+        assert!(contains(data::VERBS, lemma), "{lemma} is no verb");
+        assert!(!forms.is_empty(), "{lemma} {form}");
+        assert!(
+            form == lemma || is_form(form, lemma) || is_rule_spelling(form, lemma),
+            "VERB_PARTS {lemma} {form}: neither the lemma, a WordNet form nor a rule spelling"
+        );
+    }
+    for &(form, lemma, forms) in policy::VERB_EXTRA_FORMS {
+        assert!(contains(data::VERBS, lemma), "{lemma} is no verb");
+        assert!(!forms.is_empty(), "{form} {lemma}");
+        assert!(
+            form != lemma && !is_form(form, lemma) && !is_rule_spelling(form, lemma),
+            "VERB_EXTRA_FORMS {form} {lemma}: belongs in VERB_PARTS"
+        );
+        assert!(!parts.contains(&(lemma, form)), "{form} {lemma} in both");
+    }
+}
+
+#[test]
+fn every_verb_table_row_reads_back_exactly() {
+    let parts = policy::VERB_PARTS
+        .iter()
+        .map(|&(l, f, forms)| (l, f, forms));
+    let extra = policy::VERB_EXTRA_FORMS
+        .iter()
+        .map(|&(f, l, forms)| (l, f, forms));
+    for (lemma, form, forms) in parts.chain(extra) {
+        let found = crate::verb_readings(form).find(|r| r.lemma == lemma);
+        assert_eq!(
+            found.map(|r| r.forms),
+            Some(forms),
+            "{form} as a form of {lemma}"
+        );
+    }
+}
+
+#[test]
+fn third_person_check_matches_the_built_form() {
+    // `verb_readings` compares with `Inflector::is_third_person_of`, which
+    // must agree with `third_person_singular` without building the form.
+    let inflector = crate::Inflector::new();
+    let mut checked = 0;
+    for verb in crate::data::VERBS.lines().filter(|v| !v.is_empty()) {
+        let built = inflector.third_person_singular(verb);
+        assert!(
+            inflector.is_third_person_of(verb, &built) || built == verb,
+            "{verb} -> {built}"
+        );
+        for wrong in [std::format!("{verb}s"), std::format!("{verb}es")] {
+            if wrong != built {
+                assert!(
+                    !inflector.is_third_person_of(verb, &wrong),
+                    "{verb} -> {wrong}"
+                );
+            }
+        }
+        checked += 1;
+    }
+    assert!(checked > 8000);
+}

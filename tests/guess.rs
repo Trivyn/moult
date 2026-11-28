@@ -246,3 +246,16 @@ fn third_person_guess_never_changes_a_known_verbs_answer() {
         );
     }
 }
+
+#[test]
+fn policy_listed_verb_forms_are_not_guessed() {
+    // VERB_EXTRA_FORMS spellings are known verb forms (0.5.0), so the verb
+    // guess leaves them alone instead of adding -s.
+    let g = guessing();
+    for form in ["overate", "stricken", "unseen", "shorn"] {
+        assert_eq!(g.third_person_singular(form), form);
+    }
+    assert_eq!(g.third_person_singular_phrase("overate it"), "overate it");
+    // A genuinely unknown verb is still guessed.
+    assert_eq!(g.third_person_singular("upsert"), "upserts");
+}

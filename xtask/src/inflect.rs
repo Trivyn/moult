@@ -6,8 +6,12 @@
 //! - `--lemma`: `word`, `verb`, `adjective`, the `lemmatize` results.
 //! - `--lemma-candidates`: `word`, then the comma-separated candidate lemmas of
 //!   the word as a verb and as an adjective, in order.
+//! - `--verb-readings`: `word`, then its verb readings as `lemma:form+form`
+//!   joined by `;`, in candidate order; the forms are `base`, `present`,
+//!   `3sg`, `past`, `pastpart` and `prespart`.
 
 use moult::PartOfSpeech::{Adjective, Verb};
+use moult::VerbForm;
 use std::io::{BufRead, BufWriter, Write};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -15,6 +19,7 @@ pub enum Mode {
     Noun { guess: bool },
     Lemma,
     LemmaCandidates,
+    VerbReadings,
 }
 
 pub fn run(mode: Mode) -> Result<(), String> {
@@ -52,6 +57,7 @@ pub fn run(mode: Mode) -> Result<(), String> {
                 inflector.lemmatize(w, Verb),
                 inflector.lemmatize(w, Adjective)
             ),
+            Mode::VerbReadings => writeln!(out, "{w}\t{}", verb_readings(&inflector, w)),
             Mode::LemmaCandidates => writeln!(
                 out,
                 "{w}\t{}\t{}",
@@ -62,4 +68,28 @@ pub fn run(mode: Mode) -> Result<(), String> {
         res.map_err(|e| e.to_string())?;
     }
     out.flush().map_err(|e| e.to_string())
+}
+
+/// The readings of `w` as `lemma:form+form`, joined by `;`.
+fn verb_readings(inflector: &moult::Inflector, w: &str) -> String {
+    inflector
+        .verb_readings(w)
+        .map(|r| {
+            let forms: Vec<&str> = r.forms.iter().map(form_name).collect();
+            format!("{}:{}", r.lemma, forms.join("+"))
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+fn form_name(form: VerbForm) -> &'static str {
+    match form {
+        VerbForm::Base => "base",
+        VerbForm::Present => "present",
+        VerbForm::ThirdPersonSingular => "3sg",
+        VerbForm::Past => "past",
+        VerbForm::PastParticiple => "pastpart",
+        VerbForm::PresentParticiple => "prespart",
+        _ => "unknown",
+    }
 }
