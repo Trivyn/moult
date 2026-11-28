@@ -6,6 +6,85 @@ All notable changes to this crate are recorded here. The format follows
 Every release entry has a `Host storage compatibility` subsection. It is also
 copied into the annotated release-tag notes.
 
+## [0.5.0] - 2026-11-27
+
+### Added
+
+- Verb readings. `verb_readings(word)`, as a free function and as an
+  `Inflector` method, returns each verb lemma the word can be a form of with
+  the forms it can be as that lemma's form: `VerbReading { lemma, forms }`,
+  where `forms` is a `VerbForms` set of `VerbForm` values (`Base`, `Present`
+  for the non-third-person present, `ThirdPersonSingular`, `Past`,
+  `PastParticiple`, `PresentParticiple`). `VerbForm` is `#[non_exhaustive]`.
+  `VerbReadings` is a fixed-storage `ExactSizeIterator` like `Lemmas`. The
+  candidates and their order are those of `lemmas_for(word, Verb)`, minus any
+  with no reading ("took" → take: past; "shown" → show: past participle;
+  "cut" → cut: base, present, past, past participle; "saw" → see: past, then
+  saw: base, present). Nothing is guessed, `guess_unknown` has no effect, and
+  input containing whitespace has no readings. Readings recognise forms; they
+  do not generate them.
+- Policy tables in `src/policy.rs`: `VERB_PARTS` (635 rows over 386 verbs; what
+  a spelling the runtime already reaches is: a WordNet verb form, a regular
+  spelling the suffix rules lead back to the lemma such as "showed", or the
+  lemma itself) and `VERB_EXTRA_FORMS` (63 rows over 49 verbs; spellings
+  neither WordNet nor the suffix rules reach, an Apache-2.0 extension
+  layer that leaves the generated tables WordNet-only). The generator checks
+  both: sorted and unique, lower-case WordNet verb lemmas, no row redundant
+  with the shape rules, no pair in both tables, every `VERB_EXTRA_FORMS` form
+  new to WordNet, and every WordNet verb form explained by a row, a shape
+  rule or `LEMMA_EXCLUDED`, or generation is refused. `cargo xtask report`
+  lists the new rows and any unclassified forms.
+- `cargo xtask-inflect --verb-readings`, which prints each word's readings.
+- The dev-only `tools/agid-diff/` differential against the Automatically
+  Generated Inflection Database (not shipped, not run in CI). Its results
+  are in `tools/agid-diff/DIFFERENCES.md`.
+
+### Changed
+
+- `lemmas_for`, `lemmas` and `lemmatize` as a verb also reach the 63 forms of
+  `VERB_EXTRA_FORMS`, after WordNet's own forms. For 61 of them the verb
+  lemma candidate list was empty before and `lemmatize` returned the word
+  unchanged: "overate" → "overeat", "overeaten" → "overeat", "stricken" →
+  "strike", "shorn" → "shear", "resold" → "resell", "babysat" → "babysit",
+  "misspoken" → "misspeak", "unwoven" → "unweave". For 2 ("bode", "rebound")
+  the new lemma comes after the existing first candidate, so `lemmatize` is
+  unchanged ("bode" → "bode", also "bide"; "rebound" → "rebound", also
+  "rebind"). With `guess_unknown(true)`, 45 of the 63 spellings (the
+  all-letter ones of four or more letters, such as "overate", "stricken",
+  "unseen") are no longer unknown verbs, so `third_person_singular` and
+  `third_person_singular_phrase` stop guessing for them ("overate" →
+  "overates" in 0.4.0, now unchanged). No other lemma, singular, plural or
+  third-person output changed.
+  Measured by running `cargo xtask-inflect --lemma-candidates` on this tree
+  and on 0.4.0 over every form of the table.
+- The README, crate docs and `CLAUDE.md` describe verb readings; the README
+  now says past tense and past participles are recognised, not generated.
+
+### Host storage compatibility
+
+- Affected seam: lemma candidates (`lemmas_for`, `lemmas`) and
+  `lemmatize(.., Verb)` output for the 63 `VERB_EXTRA_FORMS` spellings
+  listed in `src/policy.rs`.
+- Old and new lexical behaviour: before, these spellings had no verb lemma and
+  `lemmatize` returned them unchanged ("overate" → "overate", "stricken" →
+  "stricken"); now they give the lemma ("overate" → "overeat", "stricken" →
+  "strike"). "bode" and "rebound" gain a second candidate, and their
+  `lemmatize` result is unchanged.
+- No table, column, serialized codec vocabulary or persisted-identifier shape
+  changes. The generated data (`src/data.rs`) and `LICENSE-DATA` are
+  unchanged. `singularize`, `pluralize`, `is_noun` and the noun phrase
+  functions return what 0.4.0 returned; so do `third_person_singular` and
+  `third_person_singular_phrase` with guessing off (the default).
+- Opt-in seam: with `guess_unknown(true)`, `third_person_singular` and
+  `third_person_singular_phrase` no longer guess a form for 45 of those
+  spellings ("overate" → "overates" before, "overate" now), because they are
+  now known verb forms. A host that persisted guessed third-person output for
+  them will see the input unchanged on a re-run.
+- No host migration is required. A host that persisted lemmatized verb output
+  for those 61 spellings will see a different canonical lemma if it re-runs
+  `lemmatize`.
+- The change is host-visible, not bundled-SQLite-only.
+
 ## [0.4.0] - 2026-10-23
 
 ### Added

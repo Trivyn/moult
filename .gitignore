@@ -12,3 +12,6 @@ data/cache/
 
 # NLTK differential: downloaded WordNet data
 tools/nltk-diff/.cache/
+
+# AGID differential: downloaded tarball
+tools/agid-diff/.cache/

@@ -1,6 +1,6 @@
 # moult
 
-English noun inflection, verb third-person-singular forms and lemmatization (`singularize`, `pluralize`, `third_person_singular`, `lemmatize`) checked against Open English WordNet. A
+English noun inflection, verb third-person-singular forms, lemmatization and verb readings (`singularize`, `pluralize`, `third_person_singular`, `lemmatize`, `verb_readings`) checked against Open English WordNet. A
 suffix rule's output is accepted only when it is a WordNet noun; irregular forms come from
 WordNet's form list; unchecked rules apply only to words WordNet does not contain. The crate
 docs in `src/lib.rs` define the resolution order — keep them and the code in step.
@@ -13,6 +13,11 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
    The unknown-word fallbacks for singularize and third_person_singular are opt-in
    (`guess_unknown`); unknown verbs otherwise stay unchanged. They stay conservative:
    leaving a word unchanged beats inventing a non-word. Lemma candidates never come from guessing.
+   Verb readings (`verb_readings`) are checked against WordNet verbs and never guessed: their
+   lemmas are `lemmas_for(.., Verb)` candidates. `VERB_EXTRA_FORMS` in `src/policy.rs` is the only
+   source of verb spellings that neither WordNet's forms nor the suffix rules reach, as a policy
+   extension layer; the generated tables stay WordNet-only. `VERB_PARTS` only classifies
+   spellings that are already reached (WordNet rows, rule spellings such as "showed", the lemma).
 2. **No dependencies, `no_std` + `alloc`.** The runtime crate pulls in nothing. Tooling (the
    data generator) lives outside the published crate and may use what it needs.
 3. **Data is pinned and committed.** `src/data.rs` is generated from the release pinned in
@@ -28,8 +33,8 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
    All-caps verbs take upper-case suffixes ("LIVE" → "LIVES"), unlike noun acronym
    suffixes ("BOX" → "BOXes"). Lemma candidates (`Lemma::text`) are lower-case dictionary keys.
 6. **One word in, one word out.** `singularize`, `pluralize`, `third_person_singular`,
-   `is_noun`, `lemmas`, `lemmas_for` and `lemmatize` take one word; input containing whitespace is returned
-   unchanged (`is_noun`: false; `lemmas`: empty). `singularize_phrase` and
+   `is_noun`, `lemmas`, `lemmas_for`, `lemmatize` and `verb_readings` take one word; input containing whitespace is returned
+   unchanged (`is_noun`: false; `lemmas`, `verb_readings`: empty). `singularize_phrase` and
    `pluralize_phrase` inflect only the final whitespace-separated word and keep the rest
    byte-for-byte. `third_person_singular_phrase` inflects only the FIRST whitespace-separated
    word and keeps the rest byte-for-byte. Splitting identifiers (camelCase, snake_case),

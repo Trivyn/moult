@@ -9,6 +9,7 @@ use crate::rules::{
     adjective_stems, checked_singular, has_plural_shape, plural, singular_candidates, third_person,
     verb_stems,
 };
+use crate::verb_form::{VerbForm, VerbForms};
 use crate::wordnet::{PosTables, Wordnet, LEMMA_POS};
 
 /// The policy lists the analysis consults.
@@ -28,6 +29,10 @@ pub struct Policy<'a> {
     pub o_s: &'a [&'a str],
     pub third_person_excluded: &'a [(&'a str, &'a str)],
     pub lemma_excluded: &'a [(&'a str, PartOfSpeech, &'a str)],
+    /// `(lemma, form, forms)` rows of `VERB_PARTS`.
+    pub verb_parts: &'a [(&'a str, &'a str, VerbForms)],
+    /// `(form, lemma, forms)` rows of `VERB_EXTRA_FORMS`.
+    pub verb_extra_forms: &'a [(&'a str, &'a str, VerbForms)],
 }
 
 impl Policy<'static> {
@@ -48,6 +53,8 @@ impl Policy<'static> {
             o_es: policy::O_ES,
             o_s: policy::O_S,
             third_person_excluded: policy::THIRD_PERSON_EXCLUDED,
+            verb_parts: policy::VERB_PARTS,
+            verb_extra_forms: policy::VERB_EXTRA_FORMS,
         }
     }
 }
@@ -149,6 +156,51 @@ impl Policy<'_> {
         self.lemma_excluded.contains(&(form, pos, lemma))
     }
 
+    /// The `VERB_PARTS` forms of the pair, if it has a row.
+    fn verb_part(&self, lemma: &str, form: &str) -> Option<VerbForms> {
+        self.verb_parts
+            .iter()
+            .find(|&&(l, f, _)| l == lemma && f == form)
+            .map(|row| row.2)
+    }
+
+    /// Whether a row of either verb table gives `lemma` a past or past
+    /// participle, which blocks the regular `-ed` reading. The row for the
+    /// form `skip` is left out, to ask what the shape rules give without it.
+    fn has_past_rows(&self, lemma: &str, skip: Option<&str>) -> bool {
+        let past = |forms: VerbForms| {
+            forms.contains(VerbForm::Past) || forms.contains(VerbForm::PastParticiple)
+        };
+        let parts = self.verb_parts.iter().map(|&(l, f, forms)| (l, f, forms));
+        let extra = self
+            .verb_extra_forms
+            .iter()
+            .map(|&(f, l, forms)| (l, f, forms));
+        parts
+            .chain(extra)
+            .any(|(l, f, forms)| l == lemma && Some(f) != skip && past(forms))
+    }
+
+    /// The readings the runtime's shape rules give `form` as a form of
+    /// `lemma` when no row lists the pair; `blocked` is whether the lemma
+    /// has past rows.
+    fn shape_forms(&self, lemma: &str, form: &str, blocked: bool) -> VerbForms {
+        if form == lemma {
+            return VerbForms::BASE | VerbForms::PRESENT;
+        }
+        let mut forms = VerbForms::empty();
+        if form.ends_with("ing") {
+            forms |= VerbForms::PRESENT_PARTICIPLE;
+        }
+        if form == self.runtime_third_person(lemma) {
+            forms |= VerbForms::THIRD_PERSON_SINGULAR;
+        }
+        if form.ends_with("ed") && !blocked {
+            forms |= VerbForms::PAST | VerbForms::PAST_PARTICIPLE;
+        }
+        forms
+    }
+
     fn settles_plural(&self, lemma: &str) -> bool {
         self.has_invariant(lemma)
             || self.plural_choice.iter().any(|(k, _)| *k == lemma)
@@ -214,6 +266,9 @@ pub struct Analysis {
     /// The input with the most candidates across all four parts of speech,
     /// and how many.
     pub max_candidates: (String, usize),
+    /// `(lemma, form)` WordNet verb forms that neither a `VERB_PARTS` row nor
+    /// the shape rules explain, sorted. Refused until classified.
+    pub verb_parts_unclassified: Vec<(String, String)>,
     pub problems: Vec<String>,
 }
 
@@ -243,6 +298,8 @@ struct PosIndex<'a> {
     pos: PartOfSpeech,
     tab: &'a PosTables,
     by_form: BTreeMap<&'a str, BTreeSet<&'a str>>,
+    /// The policy's added forms (verbs only): form to lemmas, in table order.
+    extra: BTreeMap<String, Vec<String>>,
 }
 
 impl<'a> PosIndex<'a> {
@@ -254,11 +311,46 @@ impl<'a> PosIndex<'a> {
                 by_form.entry(form).or_default().insert(lemma);
             }
         }
-        PosIndex { pos, tab, by_form }
+        let mut extra: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        if pos == PartOfSpeech::Verb {
+            for (form, lemma, _) in pol.verb_extra_forms {
+                extra
+                    .entry(form.to_string())
+                    .or_default()
+                    .push(lemma.to_string());
+            }
+        }
+        PosIndex {
+            pos,
+            tab,
+            by_form,
+            extra,
+        }
+    }
+
+    /// Whether the runtime reaches the lemma `lemma` from `form` without the
+    /// policy's added forms: `form` is that known word itself, a listed form
+    /// of it, or a rule stem equal to it.
+    fn reaches(&self, form: &str, lemma: &str) -> bool {
+        if form == lemma {
+            return self.tab.is_known(form);
+        }
+        if self.by_form.get(form).is_some_and(|l| l.contains(lemma)) {
+            return true;
+        }
+        let mut hit = false;
+        let mut rule = |stem: &str| hit |= stem == lemma && self.tab.lemmas.contains(stem);
+        match self.pos {
+            PartOfSpeech::Verb => verb_stems(form, &mut rule),
+            PartOfSpeech::Adjective => adjective_stems(form, &mut rule),
+            _ => {}
+        }
+        hit
     }
 
     /// The candidates of `w` with where each came from, de-duplicated and in
-    /// default order: listed forms, rule stems that are lower-case lemmas (never
+    /// default order: listed forms (WordNet's, then the policy's added verb
+    /// forms), rule stems that are lower-case lemmas (never
     /// a capitalised-only one), `w` itself when it is either.
     fn candidates(&self, w: &str) -> Vec<(String, Src)> {
         let mut out: Vec<(String, Src)> = Vec::new();
@@ -268,6 +360,11 @@ impl<'a> PosIndex<'a> {
             }
         };
         if let Some(lemmas) = self.by_form.get(w) {
+            for l in lemmas {
+                push(l, Src::Form);
+            }
+        }
+        if let Some(lemmas) = self.extra.get(w) {
             for l in lemmas {
                 push(l, Src::Form);
             }
@@ -295,6 +392,7 @@ impl<'a> PosIndex<'a> {
         let mut out: BTreeSet<String> = self.tab.lemmas.iter().cloned().collect();
         out.extend(self.tab.capitalised.iter().cloned());
         out.extend(self.by_form.keys().map(|f| f.to_string()));
+        out.extend(self.extra.keys().cloned());
         for l in &self.tab.lemmas {
             match self.pos {
                 PartOfSpeech::Verb => verb_inflections(l, &mut out),
@@ -620,6 +718,7 @@ pub fn analyze(wn: &Wordnet, pol: &Policy) -> Analysis {
         l1,
         l2,
         max_candidates,
+        verb_parts_unclassified: unclassified_verb_parts(wn, pol),
         problems: Vec::new(),
     };
     an.problems = validate(wn, pol, &an);
@@ -735,6 +834,31 @@ fn analyze_lemmas(
         }
     }
     (l1, l2, max)
+}
+
+/// The WordNet verb forms `(lemma, form)` that the runtime could not read
+/// without a `VERB_PARTS` row. A form is explained by a row, an `-ing`
+/// ending (present participle), the runtime third person singular, or an
+/// `-ed` ending of a lemma with no past rows (past and past participle).
+/// Forms equal to their lemma, and pairs `LEMMA_EXCLUDED` drops, need nothing.
+fn unclassified_verb_parts(wn: &Wordnet, pol: &Policy) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = wn
+        .verb
+        .forms
+        .iter()
+        .filter(|(form, lemma)| {
+            !(form == lemma
+                || pol.lemma_excluded(form, PartOfSpeech::Verb, lemma)
+                || pol.verb_part(lemma, form).is_some()
+                || form.ends_with("ing")
+                || *form == pol.runtime_third_person(lemma)
+                || pol.third_person.contains(&(lemma.as_str(), form.as_str()))
+                || (form.ends_with("ed") && !pol.has_past_rows(lemma, None)))
+        })
+        .map(|(form, lemma)| (lemma.clone(), form.clone()))
+        .collect();
+    out.sort();
+    out
 }
 
 /// Every answer a SINGULAR_CHOICE for `input` may name: lemmas of WordNet
@@ -1151,7 +1275,99 @@ fn validate(wn: &Wordnet, pol: &Policy, an: &Analysis) -> Vec<String> {
             out.push(format!("THIRD_PERSON / THIRD_PERSON_EXCLUDED ({form:?}, {lemma:?}): unclassified WordNet verb form"));
         }
     }
+    validate_verb_parts(wn, pol, &mut out);
     out
+}
+
+/// Whether the verb suffix rules lead from `form` back to `lemma` (walked to
+/// walk), without consulting WordNet's forms.
+fn is_rule_spelling(form: &str, lemma: &str) -> bool {
+    let mut hit = false;
+    verb_stems(form, &mut |stem| hit |= stem == lemma);
+    hit
+}
+
+/// Problems with `VERB_PARTS` and `VERB_EXTRA_FORMS` rows.
+fn validate_verb_parts(wn: &Wordnet, pol: &Policy, out: &mut Vec<String>) {
+    for w in pol
+        .verb_parts
+        .windows(2)
+        .filter(|w| (w[0].0, w[0].1) >= (w[1].0, w[1].1))
+    {
+        out.push(format!(
+            "VERB_PARTS {:?}: not sorted by (lemma, form), or duplicate pair after {:?}",
+            w[1], w[0]
+        ));
+    }
+    for w in pol
+        .verb_extra_forms
+        .windows(2)
+        .filter(|w| (w[0].0, w[0].1) >= (w[1].0, w[1].1))
+    {
+        out.push(format!(
+            "VERB_EXTRA_FORMS {:?}: not sorted by (form, lemma), or duplicate pair after {:?}",
+            w[1], w[0]
+        ));
+    }
+    let verbs = PosIndex::new(wn, pol, PartOfSpeech::Verb);
+    // Checks both tables share; `name` leads each problem.
+    let common = |name: &str, lemma: &str, form: &str, forms: VerbForms, out: &mut Vec<String>| {
+        if lemma.to_lowercase() != lemma || form.to_lowercase() != form {
+            out.push(format!("{name}: not lower case"));
+        } else if !wn.verb.lemmas.contains(lemma) {
+            out.push(format!("{name}: not a lower-case WordNet verb lemma"));
+        }
+        if forms.is_empty() {
+            out.push(format!("{name}: no forms"));
+        }
+    };
+    for &(lemma, form, forms) in pol.verb_parts {
+        let name = format!("VERB_PARTS ({lemma:?}, {form:?}, {forms:?})");
+        common(&name, lemma, form, forms, out);
+        if !verbs.reaches(form, lemma) {
+            out.push(format!(
+                "{name}: form is neither the lemma, a WordNet form of it, nor a rule spelling of \
+                 it; use VERB_EXTRA_FORMS"
+            ));
+        }
+        if pol
+            .verb_extra_forms
+            .iter()
+            .any(|&(f, l, _)| f == form && l == lemma)
+        {
+            out.push(format!("{name}: also in VERB_EXTRA_FORMS"));
+        }
+        let blocked = pol.has_past_rows(lemma, Some(form));
+        let shape = pol.shape_forms(lemma, form, blocked);
+        // A lemma's only past row still matters when its form is no rule
+        // spelling of the lemma (bled, fed, led): it blocks the regular
+        // spelling (bleeded) that the -ed rule would otherwise read.
+        let past = forms.contains(VerbForm::Past) || forms.contains(VerbForm::PastParticiple);
+        let blocks_regular = !blocked && past && !is_rule_spelling(form, lemma);
+        if forms == shape && !blocks_regular {
+            out.push(format!(
+                "{name}: redundant, the shape rules give the same forms without it"
+            ));
+        }
+    }
+    for &(form, lemma, forms) in pol.verb_extra_forms {
+        let name = format!("VERB_EXTRA_FORMS ({form:?}, {lemma:?}, {forms:?})");
+        common(&name, lemma, form, forms, out);
+        if let Some(why) = bad_shape(form) {
+            out.push(format!("{name}: form is {why}"));
+        }
+        if form == lemma
+            || wn
+                .verb
+                .forms
+                .contains(&(form.to_string(), lemma.to_string()))
+            || verbs.reaches(form, lemma)
+        {
+            out.push(format!(
+                "{name}: the lemma, a WordNet form or a rule spelling; belongs in VERB_PARTS"
+            ));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1198,6 +1414,8 @@ mod tests {
             o_es: &[],
             o_s: &[],
             third_person_excluded: &[],
+            verb_parts: &[],
+            verb_extra_forms: &[],
         }
     }
 
@@ -1919,6 +2137,315 @@ mod tests {
         assert!(p.iter().any(
             |x| x.contains("THIRD_PERSON_EXCLUDED (\"weres\", \"be\")") && x.contains("stale")
         ));
+    }
+
+    fn parts_wordnet() -> Wordnet {
+        let mut wn = Wordnet::default();
+        for verb in ["be", "cut", "overeat", "show", "take", "walk"] {
+            wn.verb.lemmas.insert(verb.into());
+        }
+        for (form, lemma) in [
+            ("is", "be"),
+            ("shown", "show"),
+            ("taken", "take"),
+            ("taking", "take"),
+            ("took", "take"),
+            ("walked", "walk"),
+            ("walks", "walk"),
+        ] {
+            wn.verb.forms.insert((form.into(), lemma.into()));
+        }
+        wn
+    }
+
+    const PAST: VerbForms = VerbForms::PAST;
+    const PART: VerbForms = VerbForms::PAST_PARTICIPLE;
+    const PAST_PART: VerbForms = PAST.union(PART);
+    const ZERO: VerbForms = VerbForms::BASE.union(VerbForms::PRESENT).union(PAST_PART);
+
+    fn parts_policy() -> Policy<'static> {
+        Policy {
+            third_person: &[("be", "is")],
+            verb_parts: &[
+                ("cut", "cut", ZERO),
+                ("show", "showed", PAST_PART),
+                ("show", "shown", PART),
+                ("take", "taken", PART),
+                ("take", "took", PAST),
+            ],
+            verb_extra_forms: &[("overate", "overeat", PAST)],
+            ..no_policy()
+        }
+    }
+
+    #[test]
+    fn verb_parts_classify_every_irregular_wordnet_form() {
+        let wn = parts_wordnet();
+        let an = analyze(&wn, &parts_policy());
+        assert!(an.problems.is_empty(), "{:?}", an.problems);
+        // walked, walks and taking follow the shape rules; is is THIRD_PERSON.
+        assert!(
+            an.verb_parts_unclassified.is_empty(),
+            "{:?}",
+            an.verb_parts_unclassified
+        );
+        let bare = analyze(
+            &wn,
+            &Policy {
+                third_person: &[("be", "is")],
+                ..no_policy()
+            },
+        );
+        assert_eq!(
+            bare.verb_parts_unclassified,
+            [
+                ("show".to_string(), "shown".to_string()),
+                ("take".to_string(), "taken".to_string()),
+                ("take".to_string(), "took".to_string()),
+            ]
+        );
+        // A past row for walk blocks the regular -ed reading of walked.
+        let blocked = Policy {
+            verb_parts: &[("walk", "walken", PART)],
+            ..parts_policy()
+        };
+        let an = analyze(&wn, &blocked);
+        assert!(an
+            .verb_parts_unclassified
+            .contains(&("walk".to_string(), "walked".to_string())));
+        // LEMMA_EXCLUDED drops a form entirely.
+        let excluded = Policy {
+            lemma_excluded: &[("took", VERB, "take")],
+            verb_parts: &[("show", "shown", PART), ("take", "taken", PART)],
+            ..parts_policy()
+        };
+        let an = analyze(&wn, &excluded);
+        assert!(
+            an.verb_parts_unclassified.is_empty(),
+            "{:?}",
+            an.verb_parts_unclassified
+        );
+    }
+
+    fn has_problem(wn: &Wordnet, pol: &Policy, needles: &[&str]) {
+        let p = problems(wn, pol);
+        assert!(
+            p.iter().any(|x| needles.iter().all(|n| x.contains(n))),
+            "{needles:?}: {p:?}"
+        );
+    }
+
+    #[test]
+    fn verb_tables_must_be_sorted_and_unique() {
+        let wn = parts_wordnet();
+        has_problem(
+            &wn,
+            &Policy {
+                verb_parts: &[("take", "took", PAST), ("take", "taken", PART)],
+                ..parts_policy()
+            },
+            &["VERB_PARTS (\"take\", \"taken\"", "not sorted"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                verb_parts: &[("take", "took", PAST), ("take", "took", PAST)],
+                ..parts_policy()
+            },
+            &["VERB_PARTS", "duplicate"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                verb_extra_forms: &[("overeaten", "overeat", PART), ("overate", "overeat", PAST)],
+                ..parts_policy()
+            },
+            &["VERB_EXTRA_FORMS (\"overate\"", "not sorted"],
+        );
+    }
+
+    #[test]
+    fn verb_table_rows_need_a_lower_case_verb_and_forms() {
+        let wn = parts_wordnet();
+        for (row, needle) in [
+            (("zzz", "zzz", PAST), "not a lower-case WordNet verb lemma"),
+            (("Take", "took", PAST), "not lower case"),
+            (("take", "took", VerbForms::empty()), "no forms"),
+        ] {
+            has_problem(
+                &wn,
+                &Policy {
+                    verb_parts: &[row],
+                    ..parts_policy()
+                },
+                &["VERB_PARTS", needle],
+            );
+        }
+        has_problem(
+            &wn,
+            &Policy {
+                verb_extra_forms: &[("ztook", "zzz", PAST)],
+                ..parts_policy()
+            },
+            &["VERB_EXTRA_FORMS", "not a lower-case WordNet verb lemma"],
+        );
+    }
+
+    #[test]
+    fn verb_parts_form_must_be_the_lemma_a_wordnet_form_or_a_rule_spelling() {
+        let wn = parts_wordnet();
+        // "taked" is a rule spelling of take; "tooken" is nothing WordNet knows.
+        let ok = Policy {
+            verb_parts: &[("take", "taked", PART)],
+            ..parts_policy()
+        };
+        let p = problems(&wn, &ok);
+        assert!(
+            !p.iter().any(|x| x.contains("use VERB_EXTRA_FORMS")),
+            "{p:?}"
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                verb_parts: &[("take", "tooken", PART)],
+                ..parts_policy()
+            },
+            &["VERB_PARTS (\"take\", \"tooken\"", "use VERB_EXTRA_FORMS"],
+        );
+        // A form LEMMA_EXCLUDED drops is no longer a WordNet form of it.
+        has_problem(
+            &wn,
+            &Policy {
+                lemma_excluded: &[("took", VERB, "take")],
+                ..parts_policy()
+            },
+            &["VERB_PARTS (\"take\", \"took\"", "use VERB_EXTRA_FORMS"],
+        );
+    }
+
+    #[test]
+    fn verb_extra_forms_must_be_forms_wordnet_and_the_rules_miss() {
+        let wn = parts_wordnet();
+        for row in [
+            ("took", "take", PAST),
+            ("take", "take", VerbForms::BASE),
+            ("taked", "take", PAST),
+        ] {
+            has_problem(
+                &wn,
+                &Policy {
+                    verb_parts: &[],
+                    verb_extra_forms: &[row],
+                    ..parts_policy()
+                },
+                &[
+                    &format!("VERB_EXTRA_FORMS ({:?}", row.0),
+                    "belongs in VERB_PARTS",
+                ],
+            );
+        }
+        has_problem(
+            &wn,
+            &Policy {
+                verb_extra_forms: &[("over ate", "overeat", PAST)],
+                ..parts_policy()
+            },
+            &["VERB_EXTRA_FORMS", "form is not made of"],
+        );
+    }
+
+    #[test]
+    fn a_pair_belongs_to_one_verb_table() {
+        let wn = parts_wordnet();
+        has_problem(
+            &wn,
+            &Policy {
+                verb_extra_forms: &[("took", "take", PAST)],
+                ..parts_policy()
+            },
+            &["VERB_PARTS (\"take\", \"took\"", "also in VERB_EXTRA_FORMS"],
+        );
+    }
+
+    #[test]
+    fn redundant_verb_parts_are_rejected() {
+        let wn = parts_wordnet();
+        for row in [
+            ("walk", "walk", VerbForms::BASE | VerbForms::PRESENT),
+            ("walk", "walks", VerbForms::THIRD_PERSON_SINGULAR),
+            ("walk", "walked", PAST | PART),
+            ("take", "taking", VerbForms::PRESENT_PARTICIPLE),
+        ] {
+            let mut rows = vec![row];
+            rows.extend(parts_policy().verb_parts.iter().copied());
+            rows.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+            let rows: &'static [(&str, &str, VerbForms)] = rows.leak();
+            has_problem(
+                &wn,
+                &Policy {
+                    verb_parts: rows,
+                    ..parts_policy()
+                },
+                &[
+                    &format!("VERB_PARTS ({:?}, {:?}", row.0, row.1),
+                    "redundant",
+                ],
+            );
+        }
+        // A regular -ed row is needed once another row blocks the rule
+        // (showed beside shown), and a self row that adds forms is not
+        // redundant (cut).
+        let p = problems(&wn, &parts_policy());
+        assert!(!p.iter().any(|x| x.contains("redundant")), "{p:?}");
+    }
+
+    #[test]
+    fn a_lone_irregular_ed_row_is_not_redundant() {
+        // "bled" reads as a past of bleed by the -ed rule alone, but its row
+        // blocks the regular "bleeded"; a lone "walked" row blocks nothing new.
+        let mut wn = parts_wordnet();
+        wn.verb.lemmas.insert("bleed".into());
+        wn.verb.forms.insert(("bled".into(), "bleed".into()));
+        let rows: &'static [(&str, &str, VerbForms)] = vec![("bleed", "bled", PAST_PART)]
+            .into_iter()
+            .chain(parts_policy().verb_parts.iter().copied())
+            .collect::<Vec<_>>()
+            .leak();
+        let p = problems(
+            &wn,
+            &Policy {
+                verb_parts: rows,
+                ..parts_policy()
+            },
+        );
+        assert!(!p.iter().any(|x| x.contains("redundant")), "{p:?}");
+    }
+
+    #[test]
+    fn extra_forms_count_towards_lemma_candidates() {
+        let mut wn = parts_wordnet();
+        for i in 0..LEMMA_CAPACITY {
+            wn.verb
+                .lemmas
+                .insert(format!("lemma{}", (b'a' + i as u8) as char));
+        }
+        let rows: Vec<(&'static str, &'static str, VerbForms)> = wn
+            .verb
+            .lemmas
+            .iter()
+            .filter(|l| l.starts_with("lemma"))
+            .map(|l| ("crowd", &*l.clone().leak(), PAST))
+            .collect();
+        let pol = Policy {
+            verb_extra_forms: rows.leak(),
+            ..parts_policy()
+        };
+        let an = analyze(&wn, &pol);
+        assert_eq!(an.max_candidates, ("crowd".to_string(), LEMMA_CAPACITY));
+        assert!(an
+            .problems
+            .iter()
+            .any(|x| x.contains("\"crowd\"") && x.contains("LEMMA_CAPACITY")));
     }
 
     #[test]

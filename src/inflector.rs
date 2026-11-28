@@ -14,6 +14,7 @@ use crate::resolve::{
     acronym_stem, fallback_singular, is_invariant, is_noun_key, plural, plural_origin,
     reads_as_plural, resolve, Sing,
 };
+use crate::verb_reading::{self, VerbReadings};
 
 /// An inflector with a set of caller-supplied overrides. It is immutable and
 /// `Send + Sync`; build one once and share it.
@@ -375,6 +376,45 @@ impl Inflector {
     pub fn lemmas_for(&self, word: &str, pos: PartOfSpeech) -> Lemmas<'_> {
         let low = Lower::new(word);
         lemma::collect(self, word, low.as_str(), Some(pos))
+    }
+
+    /// Each verb lemma `word` can be a form of, with the forms it can be as
+    /// that lemma's form. The lemmas are those of
+    /// [`lemmas_for`](Self::lemmas_for) with [`PartOfSpeech::Verb`], in the
+    /// same order, minus any with no reading. Nothing is guessed: input that
+    /// contains whitespace, and a word with no verb candidate, has none. See
+    /// [Verb readings](crate#verb-readings).
+    ///
+    /// ```
+    /// use moult::VerbForm;
+    /// let inflector = moult::Inflector::new();
+    /// let reading = inflector.verb_readings("took").first().unwrap();
+    /// assert_eq!(reading.lemma, "take");
+    /// assert!(reading.forms.contains(VerbForm::Past));
+    /// ```
+    pub fn verb_readings(&self, word: &str) -> VerbReadings<'_> {
+        let low = Lower::new(word);
+        verb_reading::collect(self, word, low.as_str())
+    }
+
+    /// Whether `form` is the third person singular this inflector gives the
+    /// lower-case verb `key`, as [`third_person_singular`] would with
+    /// `guess_unknown` off, without building it. Both are lower case.
+    ///
+    /// [`third_person_singular`]: Self::third_person_singular
+    pub(crate) fn is_third_person_of(&self, key: &str, form: &str) -> bool {
+        if let Ok(i) = self.third_person.binary_search_by(|(v, _)| (**v).cmp(key)) {
+            return *self.third_person[i].1 == *form;
+        }
+        if self
+            .third_person_forms
+            .binary_search_by(|f| (**f).cmp(key))
+            .is_ok()
+        {
+            return key == form;
+        }
+        // A reading is never guessed, so the unknown-verb fallback stays off.
+        crate::verb::is_third_person(self, key, false, form)
     }
 
     /// The lemma of `word` as the part of speech `pos`, with the case of the

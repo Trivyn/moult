@@ -45,6 +45,27 @@ pub(crate) fn third_person(lemma: &str, o_es: bool) -> String {
     regular_plural(lemma)
 }
 
+/// Whether `form` is [`third_person`]`(lemma, o_es)`, without building it.
+#[allow(dead_code)] // the runtime uses it; the generator path-imports this file
+pub(crate) fn is_third_person(lemma: &str, o_es: bool, form: &str) -> bool {
+    let is = |stem: &str, tail: &str| {
+        form.len() == stem.len() + tail.len() && form.starts_with(stem) && form.ends_with(tail)
+    };
+    if o_es {
+        if let Some(stem) = lemma.strip_suffix('o') {
+            if stem.chars().last().is_some_and(|c| !is_vowel(c)) {
+                return is(lemma, "es");
+            }
+        }
+    }
+    let mut rev = lemma.chars().rev();
+    match (rev.next(), rev.next()) {
+        (Some('y'), Some(before)) if !is_vowel(before) => is(&lemma[..lemma.len() - 1], "ies"),
+        (Some('s' | 'x' | 'z'), _) | (Some('h'), Some('c' | 's')) => is(lemma, "es"),
+        _ => is(lemma, "s"),
+    }
+}
+
 /// The fewest characters a word ending in `-sis` needs for the `-ses` plural.
 /// It leaves `sis` itself and short words like `isis` to the regular rule.
 const MIN_SIS_LEN: usize = 5;

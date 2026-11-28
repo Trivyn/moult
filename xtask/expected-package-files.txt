@@ -23,7 +23,9 @@ src/resolve.rs
 src/rules.rs
 src/table_tests.rs
 src/verb.rs
+src/verb_form.rs
 src/verb_names.txt
+src/verb_reading.rs
 src/verbs.txt
 tests/cases.rs
 tests/guess.rs
@@ -31,3 +33,4 @@ tests/lemma.rs
 tests/overrides.rs
 tests/phrase.rs
 tests/robustness.rs
+tests/verb_readings.rs

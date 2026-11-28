@@ -188,8 +188,9 @@ fn nouns<'a>(inflector: &'a Inflector, key: &str, inert: bool, out: &mut Lemmas<
 }
 
 /// Verb, adjective or adverb candidates: the override, the curated choice, the
-/// listed forms, the rule stems that are lower-case lemmas, then the word itself
-/// when it is a lemma or a capitalised-only one (which no rule reaches).
+/// listed forms (for verbs, WordNet's then the policy's added ones), the rule
+/// stems that are lower-case lemmas, then the word itself when it is a lemma
+/// or a capitalised-only one (which no rule reaches).
 fn others<'a>(inflector: &'a Inflector, key: &str, pos: PartOfSpeech, out: &mut Lemmas<'a>) {
     let (words, names, forms) = match pos {
         PartOfSpeech::Verb => (data::VERBS, data::VERB_NAMES, data::VERB_FORMS),
@@ -209,6 +210,14 @@ fn others<'a>(inflector: &'a Inflector, key: &str, pos: PartOfSpeech, out: &mut 
     }
     for &(_, lemma) in rows(forms, key) {
         out.push(lemma, pos);
+    }
+    if pos == PartOfSpeech::Verb {
+        // The policy's forms WordNet does not list, after WordNet's own.
+        let extra = policy::VERB_EXTRA_FORMS;
+        let start = extra.partition_point(|row| row.0 < key);
+        for &(_, lemma, _) in extra[start..].iter().take_while(|row| row.0 == key) {
+            out.push(lemma, pos);
+        }
     }
     let mut stem = |s: &str| {
         if let Some(entry) = find(words, s) {

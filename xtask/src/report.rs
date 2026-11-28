@@ -150,6 +150,22 @@ pub fn render(manifest: &Manifest, wn: &Wordnet, an: &Analysis) -> String {
         }
     }
 
+    let _ = writeln!(w, "\n== verb parts ==");
+    let _ = writeln!(w, "VERB_PARTS rows: {}", policy::VERB_PARTS.len());
+    let _ = writeln!(
+        w,
+        "VERB_EXTRA_FORMS rows (forms WordNet does not list): {}",
+        policy::VERB_EXTRA_FORMS.len()
+    );
+    let _ = writeln!(
+        w,
+        "unclassified WordNet verb forms: {}",
+        an.verb_parts_unclassified.len()
+    );
+    for (form, lemma, forms) in policy::VERB_EXTRA_FORMS {
+        let _ = writeln!(w, "  extra: {form} -> {lemma} {forms:?}");
+    }
+
     let _ = writeln!(w, "\n== samples ==");
     for (label, v) in [("L1", &an.l1), ("L2", &an.l2)] {
         sample(w, label, v, |e| {
@@ -213,6 +229,14 @@ pub fn render(manifest: &Manifest, wn: &Wordnet, an: &Analysis) -> String {
             e.pos,
             e.suggestion,
             e.candidates.join(", ")
+        );
+    }
+
+    let _ = writeln!(w, "\n// VERB_PARTS, unclassified WordNet verb forms");
+    for (lemma, form) in &an.verb_parts_unclassified {
+        let _ = writeln!(
+            w,
+            "    ({lemma:?}, {form:?}, VerbForms::???), // TODO classify"
         );
     }
 
