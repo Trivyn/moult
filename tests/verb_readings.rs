@@ -325,3 +325,11 @@ fn guess_unknown_never_adds_a_reading() {
         );
     }
 }
+
+#[test]
+fn a_derived_prefix_irregular_past_reads_as_its_lemma() {
+    assert_eq!(
+        readings(&Inflector::new(), "undergrew"),
+        owned(&[("undergrow", &[Past])])
+    );
+}

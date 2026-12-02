@@ -292,3 +292,152 @@ fn third_person_override_needs_no_guess_for_an_unknown_verb() {
         .unwrap();
     assert_eq!(inf.third_person_singular("upsert"), "upserts");
 }
+
+#[test]
+fn past_overrides_keep_case_and_register_the_verb_lemma() {
+    use moult::VerbForm::{Past, PastParticiple};
+    use std::borrow::Cow;
+    let inf = Inflector::builder()
+        .past_tense("mentor", "mentort")
+        .past_participle("mentor", "mentorn")
+        .build()
+        .unwrap();
+    for (input, want) in [
+        ("mentor", "mentort"),
+        ("Mentor", "Mentort"),
+        ("MENTOR", "MENTORT"),
+        ("mentort", "mentort"),
+    ] {
+        let got = inf.past_tense(input);
+        assert_eq!(got, want, "{input}");
+        assert_eq!(matches!(got, Cow::Borrowed(_)), input == want, "{input}");
+    }
+    for (input, want) in [
+        ("mentor", "mentorn"),
+        ("Mentor", "Mentorn"),
+        ("mentorn", "mentorn"),
+    ] {
+        assert_eq!(inf.past_participle(input), want, "{input}");
+    }
+    assert_eq!(inf.past_tense_phrase("Mentor them"), "Mentort them");
+    assert_eq!(inf.past_participle_phrase("mentor them"), "mentorn them");
+    assert_eq!(inf.past_tense_forms("mentor").next().unwrap(), "mentort");
+    assert_eq!(
+        inf.past_participle_forms("mentor").next().unwrap(),
+        "mentorn"
+    );
+    assert_eq!(inf.lemmatize("mentort", PartOfSpeech::Verb), "mentor");
+    let reading = inf.verb_readings("mentort").find(|r| r.lemma == "mentor");
+    assert!(reading.unwrap().forms.contains(Past));
+    let reading = inf.verb_readings("mentorn").find(|r| r.lemma == "mentor");
+    assert!(reading.unwrap().forms.contains(PastParticiple));
+    // Other forms of the verb are unaffected.
+    let readings: Vec<_> = inf
+        .verb_readings("mentored")
+        .map(|r| (r.lemma.to_string(), r.forms))
+        .collect();
+    let plain: Vec<_> = moult::verb_readings("mentored")
+        .map(|r| (r.lemma.to_string(), r.forms))
+        .collect();
+    assert_eq!(readings, plain);
+    assert_eq!(inf.third_person_singular("mentor"), "mentors");
+    assert_eq!(moult::past_tense("mentor"), "mentored");
+}
+
+#[test]
+fn an_override_form_given_as_input_lists_only_itself() {
+    // "walk" is foo's past here, so it is not inflected further, and its
+    // forms list holds only it, as past_tense returns it unchanged.
+    let inf = Inflector::builder()
+        .past_tense("foo", "walk")
+        .build()
+        .unwrap();
+    assert_eq!(inf.past_tense("walk"), "walk");
+    assert_eq!(inf.past_tense_forms("walk").collect::<Vec<_>>(), ["walk"]);
+    assert_eq!(inf.past_tense_forms("foo").collect::<Vec<_>>(), ["walk"]);
+    // The other slot is untouched.
+    assert_eq!(
+        inf.past_participle_forms("walk").collect::<Vec<_>>(),
+        ["walked"]
+    );
+}
+
+#[test]
+fn a_past_override_equal_to_its_verb_reads_as_that_past() {
+    use moult::VerbForm::Past;
+    let inf = Inflector::builder()
+        .past_tense("upsert", "upsert")
+        .build()
+        .unwrap();
+    assert_eq!(inf.past_tense("upsert"), "upsert");
+    let reading = inf.verb_readings("upsert").find(|r| r.lemma == "upsert");
+    assert!(reading.unwrap().forms.contains(Past));
+    // It claims the form for its verb, so another verb lemma conflicts.
+    let error = Inflector::builder()
+        .past_tense("upsert", "upsert")
+        .lemma("upsert", PartOfSpeech::Verb, "walk")
+        .build()
+        .unwrap_err();
+    assert_eq!(error, OverrideError::Conflict("upsert".into()));
+}
+
+#[test]
+fn duplicate_past_overrides_are_rejected() {
+    let error = Inflector::builder()
+        .past_tense("mentor", "mentort")
+        .past_tense("MENTOR", "mentored")
+        .build()
+        .unwrap_err();
+    assert_eq!(error, OverrideError::DuplicatePastTense("mentor".into()));
+    assert!(error.to_string().contains("past tense"));
+    let error = Inflector::builder()
+        .past_participle("mentor", "mentorn")
+        .past_participle("MENTOR", "mentored")
+        .build()
+        .unwrap_err();
+    assert_eq!(
+        error,
+        OverrideError::DuplicatePastParticiple("mentor".into())
+    );
+    assert!(error.to_string().contains("past participle"));
+}
+
+#[test]
+fn past_overrides_reject_empty_or_whitespace_words() {
+    for word in ["", " ", "two words"] {
+        let err = Inflector::builder()
+            .past_tense(word, "x")
+            .build()
+            .expect_err("invalid word");
+        assert_eq!(err, OverrideError::InvalidWord(word.into()));
+        let err = Inflector::builder()
+            .past_participle("x", word)
+            .build()
+            .expect_err("invalid word");
+        assert_eq!(err, OverrideError::InvalidWord(word.into()));
+    }
+}
+
+#[test]
+fn past_and_explicit_verb_lemmas_must_agree() {
+    use PartOfSpeech::Verb;
+    let err = Inflector::builder()
+        .past_tense("mentor", "mentort")
+        .lemma("mentort", Verb, "x")
+        .build()
+        .expect_err("conflicting lemma");
+    assert_eq!(err, OverrideError::Conflict("mentort".into()));
+    // A form shared by two verbs, or that is another override's verb.
+    let err = Inflector::builder()
+        .past_tense("foo", "zapt")
+        .past_participle("bar", "zapt")
+        .build()
+        .expect_err("shared form");
+    assert_eq!(err, OverrideError::Conflict("zapt".into()));
+    let err = Inflector::builder()
+        .past_tense("a", "b")
+        .past_tense("b", "c")
+        .build()
+        .expect_err("form is a verb");
+    assert_eq!(err, OverrideError::Conflict("b".into()));
+}

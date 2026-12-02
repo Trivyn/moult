@@ -1,18 +1,19 @@
 //! English inflection and lemmatization checked against a dictionary.
 //!
 //! `moult` turns an English noun into its singular or plural form, forms the
-//! third person singular present of a verb, finds dictionary lemmas, and says
-//! which forms of a verb a spelling can be ("shown" is the past participle of
-//! "show"). Suffix
+//! third person singular present, past tense and past participle of a verb,
+//! finds dictionary lemmas, and says which forms of a verb a spelling can be
+//! ("shown" is the past participle of "show"). Suffix
 //! rules alone over-fire ("waves" → "wafe", "police" → "polouse") or
 //! under-fire ("analysis" → "analysi"). When singularizing, `moult` accepts a
 //! suffix rule's output only when it is a noun [Open English WordNet] knows,
 //! and it reads irregular forms from WordNet's own form list. Plural rules
 //! form a plural from the word without such a check, since a plural is not a
 //! lemma ("cat" → "cats"). Verb inflection checks the input against WordNet's
-//! verb lemmas before forming its third person singular. A word WordNet does
-//! not contain comes back unchanged from [`singularize`] or
-//! [`third_person_singular`] unless you opt
+//! verb lemmas before forming its third person singular, past tense or past
+//! participle. A word WordNet does
+//! not contain comes back unchanged from [`singularize`],
+//! [`third_person_singular`], [`past_tense`] or [`past_participle`] unless you opt
 //! in to a conservative guess with [`InflectorBuilder::guess_unknown`]; the
 //! free functions never guess.
 //!
@@ -24,8 +25,9 @@
 //! ```
 //!
 //! [`singularize_phrase`] and [`pluralize_phrase`] do the same for a noun
-//! phrase: they inflect its last word. [`third_person_singular_phrase`]
-//! inflects the first word of a verb phrase (see [Phrases](#phrases)).
+//! phrase: they inflect its last word. [`third_person_singular_phrase`],
+//! [`past_tense_phrase`] and [`past_participle_phrase`] inflect the first word
+//! of a verb phrase (see [Phrases](#phrases)).
 //!
 //! The inflection functions return a [`Cow`]: [`Cow::Borrowed`] with the input
 //! when the word comes back unchanged, so the common case allocates nothing.
@@ -182,6 +184,91 @@
 //! no suffix rule of `lemmatize` reaches a capitalised-only lemma. Verbs ending
 //! in punctuation (nol.pros., o.d., wildin', g.i., o.k.) come back unchanged.
 //!
+//! # Past tense and past participle
+//!
+//! [`past_tense`] and [`past_participle`] form the two past slots of a verb
+//! ("take" → "took", "taken"; "mentor" → "mentored" for both). The spelling is
+//! American ("cancel" → "canceled", "travel" → "traveled"). The British
+//! spellings are never the answer, but the forms lists below include them, and
+//! [`verb_readings`] and [`lemmatize`] accept them ("cancelled" reads as a past
+//! of "cancel"). A verb resolves in
+//! this order, per slot; the first step that answers wins. Lookup is
+//! case-insensitive.
+//!
+//! 0. **Overrides**: a form given to [`InflectorBuilder::past_tense`] or
+//!    [`InflectorBuilder::past_participle`] answers for its verb. An override
+//!    form given as input is unchanged.
+//! 1. **Not a word**: input of one character, input containing whitespace,
+//!    input without a letter, or a word not ending in a letter or digit is
+//!    unchanged (see [`past_tense_phrase`] for phrases).
+//! 2. **Modals and defective verbs**, unchanged: can, could, may, might, must,
+//!    ought, shall, should, will, would, and "beware".
+//! 3. **Listed forms**: a verb with a curated choice (`PAST_CHOICE`) takes the
+//!    choice for the slot ("dive" → "dived", "hang" → "hung", "be" → "was" and
+//!    "been"). Otherwise a verb with exactly one verb-form policy row for the
+//!    slot (`VERB_PARTS`, `VERB_EXTRA_FORMS`) takes it ("take" → "took" and
+//!    "taken", "overeat" → "overate").
+//! 4. **Known verb** with no past rows: a WordNet verb or capitalised-only
+//!    verb takes the regular rule, and the participle equals the past. A final
+//!    `e` takes `d`; consonant + `y` becomes `-ied` ("carry" → "carried");
+//!    anything else takes `ed`. The final consonant is doubled ("stop" →
+//!    "stopped"; a final `c` becomes `ck`: "panic" → "panicked") when the verb
+//!    is in the closed doubling list (`PAST_DOUBLE`), or when WordNet lists the
+//!    doubled form, the verb does not end in `l` and is not in the closed
+//!    single list (`PAST_SINGLE`). So "cancel" and "travel" stay single.
+//! 5. **Unknown**, unchanged unless
+//!    [`guess_unknown(true)`](InflectorBuilder::guess_unknown) is set. Then the
+//!    third person singular guess gate applies (at least four lower-case ASCII
+//!    letters, no verb lemma candidates, not ending in `s` except `ss`, `ed` or
+//!    `ing`), the regular rule forms the past, and a word is refused when
+//!    doubling cannot be told from its spelling: one ending in `c`, or in a
+//!    single vowel and a consonant other than `w`, `x` or `y`. The guess never
+//!    doubles ("dockerize" → "dockerized", "upsert" → "upserted", but "dedup" stays).
+//!
+//! Every result keeps the input's case, including upper-case suffixes for
+//! all-caps verbs ("LIVE" → "LIVED"). The result is [`Cow::Borrowed`] exactly
+//! when unchanged.
+//!
+//! ```
+//! assert_eq!(moult::past_tense("take"), "took");
+//! assert_eq!(moult::past_participle("take"), "taken");
+//! assert_eq!(moult::past_tense("mentor"), "mentored");
+//! assert_eq!(moult::past_tense("be"), "was");
+//! assert_eq!(moult::past_participle("be"), "been");
+//! assert_eq!(moult::past_tense("cancel"), "canceled");
+//! assert_eq!(moult::past_tense("can"), "can");
+//! assert_eq!(moult::past_tense("LIVE"), "LIVED");
+//! assert_eq!(moult::past_tense_phrase("take place in"), "took place in");
+//! ```
+//!
+//! [`past_tense_forms`] and [`past_participle_forms`] list every form of the
+//! slot as [`InflectedForms`], the canonical one first, each with the input's
+//! case, no duplicates and at most four items. A verb with past rows lists its
+//! choice, then its rows of the slot. Any other known verb lists its canonical
+//! form, then WordNet's doubled form where the canonical one is single (the
+//! British "cancelled"), then its `PAST_VARIANTS` rows. An override comes
+//! first; an override form given as input lists only itself. Every item of a
+//! lower-case WordNet verb reads back through [`verb_readings`] as that slot of
+//! the verb, except the unchanged input of a modal, of "beware" or of a verb
+//! ending in punctuation ("o.d."). A guessed
+//! form of an unknown word (`guess_unknown`) and a form of a capitalised-only
+//! verb ("Americanize") do not read back, as with [`third_person_singular`]. Input that is empty or contains whitespace
+//! gives no forms; any other input gives at least one, the input itself when it
+//! is unchanged.
+//!
+//! ```
+//! let forms: Vec<_> = moult::past_tense_forms("cancel").collect();
+//! assert_eq!(forms, ["canceled", "cancelled"]);
+//! assert_eq!(moult::past_participle_forms("take").collect::<Vec<_>>(), ["taken"]);
+//! assert!(moult::past_tense_forms("take place").is_empty());
+//! ```
+//!
+//! The choices between correct forms and the spellings WordNet does not list
+//! are hand-written policy (`PAST_CHOICE`, `PAST_DOUBLE`, `PAST_SINGLE`,
+//! `PAST_DEFECTIVE`, `PAST_VARIANTS` and the verb-form tables); the generated
+//! tables stay WordNet-only. The generator checks the policy against these
+//! rules.
+//!
 //! # Phrases
 //!
 //! [`singularize_phrase`] and [`pluralize_phrase`] find the last run of
@@ -202,6 +289,8 @@
 //! [`third_person_singular_phrase`] instead inflects the first run of
 //! non-whitespace characters, with the same whitespace and borrowing contract.
 //! "live in" gives "lives in", and "  carry out\n" gives "  carries out\n".
+//! [`past_tense_phrase`] and [`past_participle_phrase`] do the same with the
+//! past forms ("take place in" gives "took place in" and "taken place in").
 //! A phrase whose first word is not its verb is inflected wrongly; choosing
 //! the verb is the caller's job.
 //!
@@ -355,7 +444,11 @@
 //! Person and number are not modelled: "was" and "were" are both
 //! [`Past`](VerbForm::Past), and "am" and "are" are both
 //! [`Present`](VerbForm::Present). The readings recognise forms; they do not
-//! generate them ("make" gives no "made").
+//! generate them ("make" gives no "made"; see
+//! [Past tense and past participle](#past-tense-and-past-participle)).
+//! A past tense or past participle override of an [`Inflector`] gives its form
+//! the matching [`Past`](VerbForm::Past) or
+//! [`PastParticiple`](VerbForm::PastParticiple) reading of its verb.
 //!
 //! # Case
 //!
@@ -372,13 +465,14 @@
 //! suffix ("OS" → "OSes", an override "SKU" → "SKUs"); an override plural of
 //! any other shape follows the word's case. Verbs always follow the input's
 //! case, including the suffix: "LIVE" → "LIVES", unlike "BOX" → "BOXes";
-//! "CARRY" → "CARRIES" and "BE" → "IS". All-caps capitalised-only verbs
-//! take an upper-case suffix too ("DJ" → "DJS"). Candidate lemmas
+//! "CARRY" → "CARRIES", "BE" → "IS", "LIVE" → "LIVED" and "TAKE" → "TOOK".
+//! All-caps capitalised-only verbs take an upper-case suffix too ("DJ" →
+//! "DJS"). Candidate lemmas
 //! ([`Lemma::text`]) and [`VerbReading::lemma`] are lower-case dictionary keys.
 //!
-//! [`singularize`], [`pluralize`] and [`third_person_singular`] read a single
-//! word; the phrase functions inflect the last word of a noun phrase or the
-//! first word of a verb phrase.
+//! [`singularize`], [`pluralize`], [`third_person_singular`], [`past_tense`]
+//! and [`past_participle`] read a single word; the phrase functions inflect the
+//! last word of a noun phrase or the first word of a verb phrase.
 //! Splitting an identifier ("OrderLines", "farm_workers") and inflecting a
 //! head-initial compound's head ("attorney general") is the caller's job.
 //!
@@ -392,9 +486,11 @@ use alloc::borrow::Cow;
 
 mod case;
 mod data;
+mod inflected_forms;
 mod inflector;
 mod lemma;
 mod lookup;
+mod past;
 mod policy;
 mod pos;
 mod resolve;
@@ -403,6 +499,7 @@ mod verb;
 mod verb_form;
 mod verb_reading;
 
+pub use inflected_forms::InflectedForms;
 pub use inflector::{Inflector, InflectorBuilder, OverrideError};
 pub use lemma::{Lemma, Lemmas};
 pub use pos::PartOfSpeech;
@@ -478,6 +575,112 @@ pub fn third_person_singular(verb: &str) -> Cow<'_, str> {
 /// ```
 pub fn third_person_singular_phrase(phrase: &str) -> Cow<'_, str> {
     DEFAULT.third_person_singular_phrase(phrase)
+}
+
+/// The past tense of the English verb `verb`.
+///
+/// Returns [`Cow::Borrowed`] with the input when unchanged, and keeps the
+/// input's case ("LIVE" → "LIVED"). Resolution is in
+/// [Past tense and past participle](crate#past-tense-and-past-participle). The
+/// spelling is American ("canceled"). Input containing whitespace is
+/// unchanged; use [`past_tense_phrase`] for a phrase and [`past_tense_forms`]
+/// for every accepted form.
+///
+/// ```
+/// assert_eq!(moult::past_tense("take"), "took");
+/// assert_eq!(moult::past_tense("Mentor"), "Mentored");
+/// assert_eq!(moult::past_tense("stop"), "stopped");
+/// assert_eq!(moult::past_tense("cancel"), "canceled");
+/// assert_eq!(moult::past_tense("be"), "was");
+/// assert_eq!(moult::past_tense("can"), "can");
+/// assert_eq!(moult::past_tense("qwzzx"), "qwzzx");
+/// assert!(matches!(moult::past_tense("qwzzx"), std::borrow::Cow::Borrowed(_)));
+/// ```
+pub fn past_tense(verb: &str) -> Cow<'_, str> {
+    DEFAULT.past_tense(verb)
+}
+
+/// The past participle of the English verb `verb`.
+///
+/// The contract is that of [`past_tense`]; resolution is in
+/// [Past tense and past participle](crate#past-tense-and-past-participle).
+/// Use [`past_participle_phrase`] for a phrase and [`past_participle_forms`]
+/// for every accepted form.
+///
+/// ```
+/// assert_eq!(moult::past_participle("take"), "taken");
+/// assert_eq!(moult::past_participle("walk"), "walked");
+/// assert_eq!(moult::past_participle("be"), "been");
+/// assert_eq!(moult::past_participle("WRITE"), "WRITTEN");
+/// assert_eq!(moult::past_participle("can"), "can");
+/// ```
+pub fn past_participle(verb: &str) -> Cow<'_, str> {
+    DEFAULT.past_participle(verb)
+}
+
+/// The past tense of `phrase`: its first word is inflected and everything
+/// around it is kept byte for byte.
+///
+/// The first word is the first run of non-whitespace characters. Returns
+/// [`Cow::Borrowed`] when unchanged, including empty or all-whitespace input.
+/// Choosing a phrase whose first word is its verb is the caller's job. See
+/// [Phrases](crate#phrases).
+///
+/// ```
+/// assert_eq!(moult::past_tense_phrase("take place in"), "took place in");
+/// assert_eq!(moult::past_tense_phrase("  carry out\n"), "  carried out\n");
+/// ```
+pub fn past_tense_phrase(phrase: &str) -> Cow<'_, str> {
+    DEFAULT.past_tense_phrase(phrase)
+}
+
+/// The past participle of `phrase`: its first word is inflected and
+/// everything around it is kept byte for byte.
+///
+/// Whitespace handling and the `Cow` contract are those of
+/// [`past_tense_phrase`].
+///
+/// ```
+/// assert_eq!(moult::past_participle_phrase("take place in"), "taken place in");
+/// assert_eq!(moult::past_participle_phrase("  show up\n"), "  shown up\n");
+/// ```
+pub fn past_participle_phrase(phrase: &str) -> Cow<'_, str> {
+    DEFAULT.past_participle_phrase(phrase)
+}
+
+/// Every past tense form of `verb`, the canonical one first.
+///
+/// An [`InflectedForms`] iterator of [`Cow`] strings with the input's case.
+/// The first item is [`past_tense`]'s answer; the others are the accepted
+/// variants, such as the British doubled spelling. Every item of a
+/// lower-case WordNet verb reads back through [`verb_readings`] as a past of
+/// the verb; the [crate docs](crate#past-tense-and-past-participle) list the exceptions. Input that is empty or
+/// contains whitespace gives no forms. See
+/// [Past tense and past participle](crate#past-tense-and-past-participle).
+///
+/// ```
+/// let forms: Vec<_> = moult::past_tense_forms("Travel").collect();
+/// assert_eq!(forms, ["Traveled", "Travelled"]);
+/// assert_eq!(moult::past_tense_forms("take").collect::<Vec<_>>(), ["took"]);
+/// assert!(moult::past_tense_forms("take place").is_empty());
+/// ```
+pub fn past_tense_forms(verb: &str) -> InflectedForms<'_> {
+    DEFAULT.past_tense_forms(verb)
+}
+
+/// Every past participle form of `verb`, the canonical one first.
+///
+/// The contract is that of [`past_tense_forms`], for the past participle.
+///
+/// ```
+/// assert_eq!(moult::past_participle_forms("take").collect::<Vec<_>>(), ["taken"]);
+/// assert_eq!(
+///     moult::past_participle_forms("cancel").collect::<Vec<_>>(),
+///     ["canceled", "cancelled"]
+/// );
+/// ```
+pub fn past_participle_forms(verb: &str) -> InflectedForms<'_> {
+    DEFAULT.past_participle_forms(verb)
 }
 
 /// The singular form of the English noun phrase `phrase`: its last word is

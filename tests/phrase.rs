@@ -4,8 +4,8 @@
 use std::borrow::Cow;
 
 use moult::{
-    pluralize, pluralize_phrase, singularize, singularize_phrase, third_person_singular,
-    third_person_singular_phrase, Inflector,
+    past_participle_phrase, past_tense_phrase, pluralize, pluralize_phrase, singularize,
+    singularize_phrase, third_person_singular, third_person_singular_phrase, Inflector,
 };
 
 #[test]
@@ -187,4 +187,41 @@ fn a_third_person_override_applies_to_the_first_word() {
         inflector.third_person_singular_phrase("Can Buy"),
         "Cans Buy"
     );
+}
+
+#[test]
+fn past_inflects_the_first_word() {
+    let inflector = Inflector::new();
+    for (input, want) in [
+        ("take over the company", "took over the company"),
+        ("  carry out\n", "  carried out\n"),
+        ("Take Over", "Took Over"),
+        ("take\u{a0}over", "took\u{a0}over"),
+    ] {
+        for got in [past_tense_phrase(input), inflector.past_tense_phrase(input)] {
+            assert_eq!(got, want, "{input:?}");
+            assert!(matches!(got, Cow::Owned(_)), "{input:?}");
+        }
+    }
+    for (input, want) in [
+        ("take over the company", "taken over the company"),
+        ("  carry out\n", "  carried out\n"),
+    ] {
+        assert_eq!(past_participle_phrase(input), want, "{input:?}");
+    }
+}
+
+#[test]
+fn past_phrase_is_borrowed_when_unchanged() {
+    for input in ["", "   ", "qwzzx in", "set up shop", "cut it"] {
+        assert!(
+            matches!(past_participle_phrase(input), Cow::Borrowed(s) if s == input),
+            "{input:?}"
+        );
+        assert!(
+            matches!(past_tense_phrase(input), Cow::Borrowed(s) if s == input),
+            "{input:?}"
+        );
+    }
+    assert_eq!(past_participle_phrase("set up shop"), "set up shop");
 }

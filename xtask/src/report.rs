@@ -166,6 +166,33 @@ pub fn render(manifest: &Manifest, wn: &Wordnet, an: &Analysis) -> String {
         let _ = writeln!(w, "  extra: {form} -> {lemma} {forms:?}");
     }
 
+    let _ = writeln!(w, "\n== past forms policy ==");
+    let _ = writeln!(
+        w,
+        "PAST_CHOICE {}, PAST_DOUBLE {}, PAST_SINGLE {}, PAST_DEFECTIVE {}, PAST_VARIANTS {}",
+        policy::PAST_CHOICE.len(),
+        policy::PAST_DOUBLE.len(),
+        policy::PAST_SINGLE.len(),
+        policy::PAST_DEFECTIVE.len(),
+        policy::PAST_VARIANTS.len()
+    );
+    let _ = writeln!(
+        w,
+        "lemmas with past rows: {} ({} with a PAST_CHOICE row)",
+        an.past_with_rows, an.past_with_choice
+    );
+    let _ = writeln!(
+        w,
+        "lemmas without past rows: {} doubled from a WordNet row, {} written single by the -l rule, \
+         {} via PAST_DOUBLE, {} via PAST_SINGLE",
+        an.past_wn_doubled, an.past_l_single, an.past_double_used, an.past_single_used
+    );
+    let _ = writeln!(
+        w,
+        "unclassified PAST_CHOICE lemmas: {}",
+        an.past_choice_unclassified.len()
+    );
+
     let _ = writeln!(w, "\n== samples ==");
     for (label, v) in [("L1", &an.l1), ("L2", &an.l2)] {
         sample(w, label, v, |e| {
@@ -237,6 +264,21 @@ pub fn render(manifest: &Manifest, wn: &Wordnet, an: &Analysis) -> String {
         let _ = writeln!(
             w,
             "    ({lemma:?}, {form:?}, VerbForms::???), // TODO classify"
+        );
+    }
+
+    let _ = writeln!(
+        w,
+        "\n// PAST_CHOICE, lemmas with several past or participle rows"
+    );
+    for (lemma, pasts, parts) in &an.past_choice_unclassified {
+        let _ = writeln!(
+            w,
+            "    ({lemma:?}, {:?}, {:?}), // TODO choose: past {}, participle {}",
+            pasts[0],
+            parts[0],
+            pasts.join("|"),
+            parts.join("|")
         );
     }
 

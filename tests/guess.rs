@@ -259,3 +259,75 @@ fn policy_listed_verb_forms_are_not_guessed() {
     // A genuinely unknown verb is still guessed.
     assert_eq!(g.third_person_singular("upsert"), "upserts");
 }
+
+#[test]
+fn past_does_not_guess_by_default() {
+    use std::borrow::Cow;
+    let plain = Inflector::new();
+    for w in ["upsert", "onboard"] {
+        assert!(
+            matches!(plain.past_tense(w), Cow::Borrowed(s) if s == w),
+            "{w}"
+        );
+        assert!(
+            matches!(plain.past_participle(w), Cow::Borrowed(s) if s == w),
+            "{w}"
+        );
+        assert!(
+            matches!(moult::past_tense(w), Cow::Borrowed(s) if s == w),
+            "{w}"
+        );
+    }
+}
+
+#[test]
+fn guesses_past_of_unknown_verbs() {
+    let g = guessing();
+    let verbs = include_str!("../src/verbs.txt");
+    let unknown = [
+        "upsert",
+        "onboard",
+        "dockerize",
+        "dedup",
+        "zorbic",
+        "flurbs",
+    ];
+    for w in unknown {
+        assert!(
+            g.lemmas_for(w, moult::PartOfSpeech::Verb).next().is_none(),
+            "{w}"
+        );
+        assert!(!verbs.lines().any(|v| v == w), "{w}");
+    }
+    for (input, want) in [
+        ("upsert", "upserted"),
+        ("onboard", "onboarded"),
+        ("dockerize", "dockerized"),
+    ] {
+        assert_eq!(g.past_tense(input), want, "{input}");
+        assert_eq!(g.past_participle(input), want, "{input}");
+    }
+    // Doubling is unknowable after a single vowel and a consonant, and a final
+    // c may take k.
+    assert_eq!(g.past_tense("dedup"), "dedup");
+    assert_eq!(g.past_participle("dedup"), "dedup");
+    assert_eq!(g.past_tense("zorbic"), "zorbic");
+    assert_eq!(g.past_participle("zorbic"), "zorbic");
+    // Inflected-looking input is refused.
+    for w in ["flurbs", "upserted", "upserting", "Upsert", "abc"] {
+        assert_eq!(g.past_tense(w), w, "{w}");
+        assert_eq!(g.past_participle(w), w, "{w}");
+    }
+}
+
+#[test]
+fn past_guess_never_changes_a_known_verbs_answer() {
+    let g = guessing();
+    let plain = Inflector::new();
+    let verbs = include_str!("../src/verbs.txt");
+    for w in verbs.lines() {
+        assert_eq!(g.past_tense(w), plain.past_tense(w), "{w}");
+        assert_eq!(g.past_participle(w), plain.past_participle(w), "{w}");
+    }
+    assert_eq!(g.past_tense("take"), "took");
+}

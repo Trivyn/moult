@@ -32,17 +32,22 @@ fn plan(inflector: &Inflector, word: &str, key: &str, guess_unknown: bool) -> Op
     {
         return Some(Third::Rule(policy::O_ES.binary_search(&key).is_ok()));
     }
-    if guess_unknown
-        && word.len() >= 4
+    if guess_unknown && guessable(inflector, word) {
+        return Some(Third::Rule(false));
+    }
+    None
+}
+
+/// Whether the opt-in guess may inflect the unknown verb `word`: at least
+/// four lower-case ASCII letters, not ending in `s` (except `ss`), `ed` or
+/// `ing`, and with no verb lemma candidate.
+pub(crate) fn guessable(inflector: &Inflector, word: &str) -> bool {
+    word.len() >= 4
         && word.bytes().all(|b| b.is_ascii_lowercase())
         && !(word.ends_with('s') && !word.ends_with("ss"))
         && !word.ends_with("ed")
         && !word.ends_with("ing")
         && inflector.lemmas_for(word, Verb).is_empty()
-    {
-        return Some(Third::Rule(false));
-    }
-    None
 }
 
 /// Steps 1 to 5 for `word`, lower-cased as `key`. `None` keeps the input.

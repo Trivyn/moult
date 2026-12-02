@@ -41,7 +41,7 @@ fn run_report() -> Result<(), String> {
     Ok(())
 }
 
-const USAGE: &str = "usage: cargo xtask report\n       cargo xtask gen-data [--check]\n       cargo xtask size\n       cargo xtask-inflect [--guess | --lemma | --lemma-candidates | --verb-readings] < words.txt   (alias for `run -p xtask --features inflect -- inflect`)";
+const USAGE: &str = "usage: cargo xtask report\n       cargo xtask gen-data [--check]\n       cargo xtask size\n       cargo xtask-inflect [--guess | --lemma | --lemma-candidates | --verb-readings | --past] < words.txt   (alias for `run -p xtask --features inflect -- inflect`)";
 
 /// Generation always refuses on an unclassified, stale or invalid policy entry.
 fn run_gen(check: bool) -> Result<(), String> {
@@ -55,7 +55,8 @@ fn run_gen(check: bool) -> Result<(), String> {
         .map(|v| v.iter().filter(|e| !e.classified).count())
         .sum::<usize>()
         + an.l1.iter().filter(|e| !e.classified).count()
-        + an.verb_parts_unclassified.len();
+        + an.verb_parts_unclassified.len()
+        + an.past_choice_unclassified.len();
     if unclassified > 0 || !an.problems.is_empty() {
         return Err(format!(
             "refusing to generate: {unclassified} unclassified and {} stale or invalid policy entries; run `cargo xtask report` and fix src/policy.rs",
@@ -84,6 +85,7 @@ fn main() -> ExitCode {
                 Some("--lemma") => inflect::run(inflect::Mode::Lemma),
                 Some("--lemma-candidates") => inflect::run(inflect::Mode::LemmaCandidates),
                 Some("--verb-readings") => inflect::run(inflect::Mode::VerbReadings),
+                Some("--past") => inflect::run(inflect::Mode::Past),
                 Some(_) => Err(USAGE.to_string()),
             }
         }
@@ -114,6 +116,24 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod rules_tests {
     use crate::rules::*;
+
+    #[test]
+    fn regular_pasts() {
+        for (l, double, p) in [
+            ("live", false, "lived"),
+            ("agree", false, "agreed"),
+            ("tie", false, "tied"),
+            ("carry", false, "carried"),
+            ("play", false, "played"),
+            ("stop", true, "stopped"),
+            ("visit", false, "visited"),
+            ("panic", true, "panicked"),
+            ("cancel", false, "canceled"),
+            ("control", true, "controlled"),
+        ] {
+            assert_eq!(regular_past(l, double), p);
+        }
+    }
 
     #[test]
     fn regular_plurals() {

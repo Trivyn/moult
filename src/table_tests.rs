@@ -851,3 +851,130 @@ fn third_person_check_matches_the_built_form() {
     }
     assert!(checked > 8000);
 }
+
+/// Whether `word` reads back through `verb_readings` as a `form` of `lemma`.
+fn reads_as(word: &str, lemma: &str, form: crate::VerbForm) -> bool {
+    crate::verb_readings(word).any(|r| r.lemma == lemma && r.forms.contains(form))
+}
+
+#[test]
+fn past_round_trip_holds_for_every_verb() {
+    use crate::VerbForm::{Past, PastParticiple};
+    let mut failures: Vec<String> = Vec::new();
+    let mut checked = 0;
+    for v in data::VERBS.lines() {
+        if v.is_empty()
+            || v.chars().any(char::is_whitespace)
+            || policy::MODALS.contains(&v)
+            || policy::PAST_DEFECTIVE.contains(&v)
+            // "o.d.", "wildin'": not a word ending, so left unchanged.
+            || !v.ends_with(char::is_alphanumeric)
+        {
+            continue;
+        }
+        checked += 1;
+        let past = crate::past_tense(v);
+        if !reads_as(&past, v, Past) {
+            failures.push(std::format!("past_tense({v}) = {past}"));
+        }
+        let part = crate::past_participle(v);
+        if !reads_as(&part, v, PastParticiple) {
+            failures.push(std::format!("past_participle({v}) = {part}"));
+        }
+        for form in crate::past_tense_forms(v) {
+            if !reads_as(&form, v, Past) {
+                failures.push(std::format!("past_tense_forms({v}) item {form}"));
+            }
+        }
+        for form in crate::past_participle_forms(v) {
+            if !reads_as(&form, v, PastParticiple) {
+                failures.push(std::format!("past_participle_forms({v}) item {form}"));
+            }
+        }
+    }
+    std::println!("past round trip: {checked} lemmas checked");
+    std::println!("{} failures", failures.len());
+    for f in failures.iter().take(50) {
+        std::println!("{f}");
+    }
+    assert!(
+        failures.is_empty(),
+        "{} round-trip failures",
+        failures.len()
+    );
+    assert!(checked > 8_600, "{checked}");
+}
+
+#[test]
+fn past_agrees_with_wordnet_doubling() {
+    let mut checked = 0;
+    for v in data::VERBS.lines() {
+        let Some(last) = v.chars().last() else {
+            continue;
+        };
+        let consonant = last.is_ascii_lowercase() && !"aeiouwxy".contains(last);
+        let has_rows = policy::VERB_PARTS.iter().any(|r| r.0 == v)
+            || policy::VERB_EXTRA_FORMS.iter().any(|r| r.1 == v);
+        let chosen = policy::PAST_CHOICE.binary_search_by(|r| r.0.cmp(v)).is_ok();
+        if !consonant || has_rows || chosen {
+            continue;
+        }
+        let doubled = if last == 'c' {
+            std::format!("{v}ked")
+        } else {
+            std::format!("{v}{last}ed")
+        };
+        let listed = data::VERB_FORMS
+            .binary_search_by(|&(f, l)| (f, l).cmp(&(doubled.as_str(), v)))
+            .is_ok();
+        if !listed {
+            continue;
+        }
+        let single =
+            policy::PAST_SINGLE.contains(&v) || (last == 'l' && !policy::PAST_DOUBLE.contains(&v));
+        let want = if single {
+            crate::rules::regular_past(v, false)
+        } else {
+            doubled
+        };
+        assert_eq!(crate::past_tense(v), want, "{v}");
+        checked += 1;
+    }
+    std::println!("past doubling: {checked} lemmas checked");
+    assert!(checked > 0);
+}
+
+#[test]
+fn past_forms_list_canonical_first() {
+    for v in ["take", "hang", "cancel", "travel", "dream", "cut"] {
+        let past: Vec<_> = crate::past_tense_forms(v).collect();
+        assert_eq!(past.first(), Some(&crate::past_tense(v)), "{v}");
+        let part: Vec<_> = crate::past_participle_forms(v).collect();
+        assert_eq!(part.first(), Some(&crate::past_participle(v)), "{v}");
+        for list in [past, part] {
+            let mut sorted = list.clone();
+            sorted.sort();
+            sorted.dedup();
+            assert_eq!(sorted.len(), list.len(), "{v}: {list:?}");
+        }
+    }
+}
+
+#[test]
+fn past_forms_leave_room_for_an_override() {
+    // An override adds at most one form ahead of the table-derived ones.
+    let room = crate::inflected_forms::FORMS_CAPACITY - 1;
+    let mut max = (0, "");
+    for v in data::VERBS.lines().chain(data::VERB_NAMES.lines()) {
+        for count in [
+            crate::past_tense_forms(v).count(),
+            crate::past_participle_forms(v).count(),
+        ] {
+            if count > max.0 {
+                max = (count, v);
+            }
+        }
+    }
+    std::println!("past forms: max count {} ({})", max.0, max.1);
+    assert!(max.0 <= room, "{} has {} forms", max.1, max.0);
+}

@@ -11,7 +11,12 @@ lemma AGID covers (capitalised-only verbs such as Americanize are out of
 scope: by design no suffix rule reaches them),
 buckets every disagreement by the ordered rules in `bucket()`, and writes
 expected-verb.tsv and DIFFERENCES.md. With --check nothing is written; the exit
-status is non-zero when a fresh file differs from the committed one. Either way
+status is non-zero when a fresh file differs from the committed one. A second
+comparison covers generation: moult's `past_tense` and `past_participle` of each
+such lemma (`cargo xtask-inflect --past`) against the first standard entry of
+AGID's slot, and every `past_tense_forms` / `past_participle_forms` item against
+AGID's forms and WordNet's; it writes expected-past.tsv and a section of
+DIFFERENCES.md. Either way
 the exit status is non-zero when a judged disagreement has no entry in REASONS,
 or an entry in REASONS has no disagreement.
 
@@ -65,8 +70,6 @@ BUCKETS = [
 ARCHAIC_T = "archaic -t spelling; the policy leaves it out"
 WORDNET_ARCHAIC = "WordNet lists it (archaic); classified with its historical reading"
 WORDNET_VARIANT = "WordNet lists it under this lemma as a spelling variant; AGID files the variant under its own headword"
-NO_CK_RULE = ("regular -cked spelling that WordNet does not list and the stem rules do not reach "
-              "(they have no -cked to -c rule); a lemmas_for limitation, not a policy gap")
 NOT_A_SENSE = "that sense is not a WordNet sense of the lemma, so the policy leaves the form out"
 REASONS = {
     # extra-participle
@@ -103,6 +106,7 @@ REASONS = {
     ("swopped", "swap"): WORDNET_VARIANT,
     ("trameled", "trammel"): WORDNET_VARIANT,
     ("tramelled", "trammel"): WORDNET_VARIANT,
+    ("undergrew", "undergrow"): "policy-added past of undergrow, as grew of grow; AGID's three-group line puts its only form (undergrown) in both slots",
     ("unwove", "unweave"): "policy-added past of unweave, as wove of weave; AGID lists the regular unweaved only",
     ("uphove", "upheave"): WORDNET_ARCHAIC,
     # missing-participle
@@ -116,7 +120,6 @@ REASONS = {
     ("smote", "smite"): "smote as a participle is archaic; smitten is standard",
     ("writ", "write"): "archaic participle (writ large); the policy leaves it out",
     # missing-past
-    ("anticked", "antic"): NO_CK_RULE,
     ("babysit", "babysit"): "AGID error: babysat is the past (see babysat)",
     ("blent", "blend"): "archaic; the policy leaves it out",
     ("bogied", "bogey"): "AGID's y-to-ied spelling of bogy; bogeyed is the dictionary form",
@@ -136,22 +139,54 @@ REASONS = {
     ("retrod", "retread"): "retread (walk again) " + NOT_A_SENSE,
     ("slitted", "slit"): "slit (narrow the eyes) " + NOT_A_SENSE + "; slit is its own past",
     ("stript", "strip"): ARCHAIC_T,
-    ("tarmacked", "tarmac"): NO_CK_RULE,
     ("tost", "toss"): ARCHAIC_T,
     ("troubleshooted", "troubleshoot"): "nonstandard; troubleshot is the past",
     ("undergrown", "undergrow"): "AGID's three-group line puts its only form in both slots; undergrown is the participle",
     ("up", "up"): "colloquial (\"up and left\"); WordNet's up (raise) is regular",
     ("would", "will"): "modal: WordNet's will (bequeath) is a lexical verb, never read as would",
     ("wrapt", "wrap"): ARCHAIC_T,
-    ("zincked", "zinc"): NO_CK_RULE,
+    ("zinced", "zinc"): "AGID ranks the k-less spelling as a level-1 variant; the policy spells a final c with -cked (panicked, zincked)",
 }
 UNJUDGED = {"agid-variant", "known-limitation"}
+
+# The generation comparison (`past_tense`, `past_participle` and their `_forms`).
+PAST_BUCKETS = [
+    ("agid-missing", "AGID has no standard entry in the slot (only tagged or levelled variants, or no group for it), so there is nothing to compare."),
+    ("us-single-l", "moult spells the form with a single l (traveled); AGID's first standard entry doubles it (travelled)."),
+    ("choice-differs", "moult's canonical form is another entry of the same AGID slot (a variant, or a later standard one) for a lemma with a `PAST_CHOICE` row: a deliberate pick."),
+    ("other", "Anything else: not explained by the buckets above."),
+    ("form-not-attested", "A `*_forms` item that is neither an AGID form of its slot (at any level) nor a WordNet form of the lemma."),
+]
+PAST_REASONS = {
+    "agid-missing": "Mostly lemmas whose AGID line is guessed (`?`) or levelled, so every entry is a variant; there is no standard entry to compare.",
+    "us-single-l": "American canonical spelling: -l is not doubled before -ed in an unstressed syllable.",
+    "choice-differs": "PAST_CHOICE picks the form deliberately (the sense, the American usage or the current standard); see the row's comment in src/policy.rs.",
+    "form-not-attested": "The same judged policy forms as the readings comparison above (see REASONS: knit, slayed, weaved, lied, unwove, undergrew ...), plus the `other` rows; the reason is the one given there.",
+}
+# Per-row reasons for `other` rows, keyed by (lemma, slot). A row with no entry
+# fails --check, as does an entry no `other` row needs.
+PAST_OTHER_REASONS = {
+    ('babysit', 'past'): 'AGID lists the bare lemma as its past; babysat is the standard past.',
+    ('beware', 'past'): 'PAST_DEFECTIVE: beware is used only in the base form; moult leaves it unchanged rather than print bewared.',
+    ('beware', 'pastpart'): 'PAST_DEFECTIVE: beware is used only in the base form; moult leaves it unchanged rather than print bewared.',
+    ('can', 'past'): 'MODALS are returned unchanged, as by third_person_singular; could is a modal of its own, not generated as the past of the lexical verb can (preserve in tins).',
+    ('can', 'pastpart'): 'MODALS are returned unchanged, as by third_person_singular; could is a modal of its own, not generated as the past of the lexical verb can (preserve in tins).',
+    ('will', 'past'): "MODALS are returned unchanged, as by third_person_singular; AGID's willed belongs to the lexical will (bequeath, intend), which moult does not separate from the modal.",
+    ('will', 'pastpart'): "MODALS are returned unchanged, as by third_person_singular; AGID's willed belongs to the lexical will (bequeath, intend), which moult does not separate from the modal.",
+    ('cooccur', 'past'): 'AGID misses the doubling of stressed final -r (cooccured); moult doubles as in occurred (PAST_DOUBLE).',
+    ('cooccur', 'pastpart'): 'AGID misses the doubling of stressed final -r (cooccured); moult doubles as in occurred (PAST_DOUBLE).',
+    ('relay', 'past'): "AGID's relaid is the lay-again sense, which WordNet does not have; WordNet's senses (pass on, broadcast) take relayed.",
+    ('relay', 'pastpart'): "AGID's relaid is the lay-again sense, which WordNet does not have; WordNet's senses (pass on, broadcast) take relayed.",
+    ('retread', 'pastpart'): "AGID's retrodden is the walk-again sense; WordNet's retread is to put a new tread on a tyre, which takes retreaded.",
+    ('undergrow', 'past'): "AGID's three-group line repeats undergrown in the past slot; moult adds undergrew (VERB_EXTRA_FORMS) by analogy with grew.",
+    ('unweave', 'past'): 'PAST_CHOICE picks unwove to match weave/wove; WordNet lists unwove, AGID does not.',
+}
 # Notes rendered under each bucket heading: what remains there and why.
 NOTES = {
-    "missing-past": "Deliberate omissions: archaic `-t` spellings (lept, stript, tost), senses WordNet does not have (leaded, payed, relaid), nonstandard or rare forms (bursted, troubleshooted, refit), the modals could and would, and AGID line errors (babysit, undergrown). Three are a stem-rule limit: WordNet does not list anticked, tarmacked or zincked, and the rules have no `-cked` to `-c` step.",
+    "missing-past": "Deliberate omissions: archaic `-t` spellings (lept, stript, tost), senses WordNet does not have (leaded, payed, relaid), nonstandard or rare forms (bursted, troubleshooted, refit), the modals could and would,, AGID line errors (babysit, undergrown) and zinced, a k-less spelling AGID ranks as a level-1 variant (the policy spells a final c with -cked).",
     "missing-participle": "Deliberate omissions: archaic participles AGID still counts as standard (hid, smote, forbid, writ, handwrit, clipt), nonstandard drank, bode (a past only), and retrodden (a sense WordNet does not have).",
     "known-limitation": "The probe spelling (`regular_ed`, no doubling) of a lemma AGID marks irregular whose regular past doubles the final consonant (refitted, stripped). The lemma has no past row, so the `-ed` rule reads the undoubled spelling too: readings are no more precise than `lemmas_for`, whose stem rules know nothing about doubling. Not judged row by row.",
-    "extra-past": "Forms WordNet lists that AGID does not (archaic forms such as abought, gan, reft, uphove; spelling variants such as chevied, swopped, ski'd), which completeness requires the policy to classify; plus three policy judgments (knit, babysat, unwove).",
+    "extra-past": "Forms WordNet lists that AGID does not (archaic forms such as abought, gan, reft, uphove; spelling variants such as chevied, swopped, ski'd), which completeness requires the policy to classify; plus four policy judgments (knit, babysat, unwove, undergrew).",
     "extra-participle": "Regular `-ed` forms that are participles too in a WordNet sense AGID's participle group leaves out (lied, flied, ringed, teared, weaved, retreaded), forms WordNet lists (beholden, outgone, slidden), and regular `-ed` spellings on AGID's guessed (`?`) lines.",
     "agid-variant": "Recorded, not judged: mostly regular `-ed` readings of lemmas whose AGID line is tagged (`?`, `~`) or levelled, plus policy rows AGID ranks as variants (begat, bespoke, smit, pent, outbidden).",
 }
@@ -239,6 +274,108 @@ def parse_agid(text, universe):
                     form, std = e
                     slots[slot][form] = slots[slot].get(form, False) or std
     return out
+
+
+def first_standard(slotmap):
+    """The first form of an AGID slot that is standard (dicts keep insertion order)."""
+    return next((f for f, std in slotmap.items() if std), None)
+
+
+def moult_past(words):
+    """word -> (past, participle, past forms, participle forms) from `--past`."""
+    r = subprocess.run(
+        ["cargo", "run", "-q", "-p", "xtask", "--release", "--features", "inflect", "--", "inflect", "--past"],
+        cwd=ROOT, input="\n".join(words) + "\n", capture_output=True, text=True, check=True,
+    )
+    res = {}
+    for line in r.stdout.split("\n"):
+        if line:
+            w, past, part, pf, qf = line.split("\t")
+            res[w] = (past, part, pf.split("|"), qf.split("|"))
+    return res
+
+
+def past_bucket(moult, agid_first, slotmap, lemma, choice):
+    """The bucket of a slot whose canonical form disagrees with AGID's, else None."""
+    if agid_first is None:
+        return "agid-missing"
+    if moult == agid_first:
+        return None
+    if moult.endswith("led") and agid_first == moult[:-2] + "led":
+        return "us-single-l"
+    if moult in slotmap and lemma in choice:
+        return "choice-differs"
+    return "other"
+
+
+def build_past(agid, generated, wn_forms, choice):
+    """Rows (lemma, slot, moult, agid, bucket) of the generation comparison."""
+    rows = []
+    for lemma, slots in agid.items():
+        past, part, pforms, qforms = generated[lemma]
+        for slot, form, forms in (("past", past, pforms), ("pastpart", part, qforms)):
+            slotmap = slots[slot]
+            first = first_standard(slotmap)
+            b = past_bucket(form, first, slotmap, lemma, choice)
+            if b:
+                rows.append((lemma, slot, form, first or "-", b))
+            for f in forms:
+                if f not in slotmap and (f, lemma) not in wn_forms:
+                    rows.append((lemma, slot, f, "-", "form-not-attested"))
+    rows.sort()
+    return rows
+
+
+def choice_lemmas(src):
+    """The lemmas of the PAST_CHOICE rows in src/policy.rs."""
+    return set(re.findall(r'^\s*\("([^"]*)", "[^"]*", "[^"]*"\)', rust_block(src, "PAST_CHOICE"), re.M))
+
+
+def tsv_past(rows):
+    lines = [TSV_HEADER + SHA256, "lemma\tslot\tmoult\tagid\tbucket"]
+    lines += ["\t".join(r) for r in rows]
+    return "\n".join(lines) + "\n"
+
+
+def md_past(rows, n_lemmas):
+    counts = Counter(r[4] for r in rows)
+    o = ["## Generation: past tense and past participle\n"]
+    o.append("""The second comparison checks what moult generates. For each of the %d lemmas above
+it takes `past_tense(lemma)` and `past_participle(lemma)` (`cargo xtask-inflect --past`) and
+compares each with the first standard entry of the same AGID slot (the first form with no
+`~`, `!`, `?` tag and a variant level of at most 1; same layouts as above, so `be` has past
+`was` and participle `been`, and `may`, `shall` and `methinks` have no participle slot).
+It also checks every `past_tense_forms` and `past_participle_forms` item: it must be an AGID
+form of its slot at any level, or a WordNet form of the lemma. `expected-past.tsv` has the
+columns `lemma`, `slot`, `moult`, `agid`, `bucket`, sorted; for a `form-not-attested` row
+`moult` is the unattested item and `agid` is `-`. A canonical form that equals AGID's
+first standard entry has no row.
+""" % n_lemmas)
+    o.append("Total: %d rows.\n" % len(rows))
+    o.append("| bucket | count | meaning | reason |\n|---|---|---|---|")
+    for name, desc in PAST_BUCKETS:
+        o.append("| %s | %d | %s | %s |" % (name, counts.get(name, 0), desc, PAST_REASONS.get(name, "per row below")))
+    o.append("")
+    for name, desc in PAST_BUCKETS:
+        sub = [r for r in rows if r[4] == name]
+        o.append("### %s (%d)\n" % (name, len(sub)))
+        if not sub:
+            continue
+        if name == "other":
+            o.append("| lemma | slot | moult | agid | why |\n|---|---|---|---|---|")
+            for r in sub:
+                o.append("| %s | %s | %s | %s | %s |" % (r[:4] + (PAST_OTHER_REASONS.get((r[0], r[1]), "UNJUDGED"),)))
+        elif name in ("form-not-attested", "agid-missing") and len(sub) > 40:
+            o.append("The first 40 of %d rows; the rest are in `expected-past.tsv`.\n" % len(sub))
+            o.append("| lemma | slot | moult | agid |\n|---|---|---|---|")
+            for r in sub[:40]:
+                o.append("| %s | %s | %s | %s |" % r[:4])
+        else:
+            o.append("| lemma | slot | moult | agid |\n|---|---|---|---|")
+            for r in sub:
+                o.append("| %s | %s | %s | %s |" % r[:4])
+        o.append("")
+    return "\n".join(o) + "\n"
 
 
 def rust_block(src, name):
@@ -381,19 +518,20 @@ def notice(readme):
     return head, readme[start:end].rstrip()
 
 
-def md(rows, n_lemmas, n_forms, policy, readme):
+def md(rows, n_lemmas, n_forms, policy, readme, past_rows):
     counts = Counter(r[4] for r in rows)
     head, body = notice(readme)
     o = []
     o.append("# AGID differential\n")
-    o.append("""Dev-only, not shipped, not run in CI. It compares moult's verb readings with the
+    o.append("""Dev-only, not shipped, not run in CI. It compares moult's verb readings, and then
+its generated past tense and past participle (last section), with the
 past and past participle forms of the Automatically Generated Inflection
 Database (AGID 2016.01.19, Kevin Atkinson), for every lower-case WordNet verb lemma AGID
 covers. Run from the repository root (Python 3 standard library only):
 
 ```sh
-python3 -I tools/agid-diff/diff.py          # rewrite expected-verb.tsv and DIFFERENCES.md
-python3 -I tools/agid-diff/diff.py --check  # fail if either would change, or a judged row has no reason
+python3 -I tools/agid-diff/diff.py          # rewrite expected-verb.tsv, expected-past.tsv and DIFFERENCES.md
+python3 -I tools/agid-diff/diff.py --check  # fail if any would change, or a judged row has no reason
 ```
 
 The script reads `.cache/agid-2016.01.19.tar.gz` (git-ignored; downloaded from
@@ -482,8 +620,9 @@ dispute).
         for r in disputed:
             o.append("| %s | %s | %s | %s | %s |" % r)
         o.append("")
+    o.append(md_past(past_rows, n_lemmas))
     o.append("## AGID copyright and permission notice\n")
-    o.append("""`expected-verb.tsv` quotes AGID-derived classifications, so AGID's notice from its
+    o.append("""`expected-verb.tsv` and `expected-past.tsv` quote AGID-derived classifications, so AGID's notice from its
 README is reproduced verbatim.
 """)
     o.append("```\n" + head + "\n```\n")
@@ -510,9 +649,17 @@ def main():
     forms = {f for f in forms if f and not re.search(r"\s", f)}
     readings = verb_readings(sorted(forms))
     rows = build(agid, verbs, readings, policy)
+    generated = moult_past(sorted(agid))
+    wn_forms = wordnet_verb_forms(data_src)
+    choice = choice_lemmas((ROOT / "src" / "policy.rs").read_text(encoding="utf-8"))
+    past_rows = build_past(agid, generated, wn_forms, choice)
     new_tsv = tsv(rows)
-    new_md = md(rows, len(agid), len(forms), policy, readme)
-    files = {HERE / "expected-verb.tsv": new_tsv, HERE / "DIFFERENCES.md": new_md}
+    new_md = md(rows, len(agid), len(forms), policy, readme, past_rows)
+    files = {
+        HERE / "expected-verb.tsv": new_tsv,
+        HERE / "expected-past.tsv": tsv_past(past_rows),
+        HERE / "DIFFERENCES.md": new_md,
+    }
     judged = {(r[0], r[1]) for r in rows if r[4] not in UNJUDGED}
     unexplained = sorted(judged - set(REASONS))
     stale = sorted(set(REASONS) - judged)
@@ -520,6 +667,14 @@ def main():
         print("unexplained: %s %s" % pair, file=sys.stderr)
     for pair in stale:
         print("stale reason: %s %s" % pair, file=sys.stderr)
+    other = {(r[0], r[1]) for r in past_rows if r[4] == "other"}
+    for r in past_rows:
+        if r[4] == "other" and (r[0], r[1]) not in PAST_OTHER_REASONS:
+            print("unjudged other: %s %s moult=%s agid=%s" % r[:4], file=sys.stderr)
+            unexplained.append((r[0], r[1]))
+    for pair in sorted(set(PAST_OTHER_REASONS) - other):
+        print("stale past reason: %s %s" % pair, file=sys.stderr)
+        stale.append(pair)
     if check:
         bad = False
         for p, text in files.items():
@@ -529,7 +684,7 @@ def main():
                 bad = True
         if bad or unexplained or stale:
             sys.exit(1)
-        print("expected-verb.tsv and DIFFERENCES.md are up to date (%d rows)" % len(rows))
+        print("expected-verb.tsv, expected-past.tsv and DIFFERENCES.md are up to date (%d + %d rows)" % (len(rows), len(past_rows)))
         return
     for p, text in files.items():
         p.write_text(text, encoding="utf-8")
@@ -537,6 +692,10 @@ def main():
     print("%d lemmas, %d forms fed, %d rows" % (len(agid), len(forms), len(rows)))
     for name, _ in BUCKETS:
         print("  %-20s %d" % (name, counts.get(name, 0)))
+    pcounts = Counter(r[4] for r in past_rows)
+    print("generation: %d rows" % len(past_rows))
+    for name, _ in PAST_BUCKETS:
+        print("  %-20s %d" % (name, pcounts.get(name, 0)))
     if unexplained or stale:
         sys.exit(1)
 

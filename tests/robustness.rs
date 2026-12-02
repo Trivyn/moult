@@ -279,3 +279,50 @@ fn singularize_leaves_a_word_ending_in_punctuation_alone() {
         }
     }
 }
+
+#[test]
+fn past_results_are_borrowed_exactly_when_unchanged() {
+    for w in ["cut", "can", "beware", "", "hello world", "--"] {
+        for got in [
+            moult::past_tense(w),
+            moult::past_participle(w),
+            moult::past_tense_phrase(w),
+            moult::past_participle_phrase(w),
+        ] {
+            assert!(matches!(got, Cow::Borrowed(s) if s == w), "{w:?}");
+        }
+    }
+    for w in ["take", "Take", "TAKE", "walk"] {
+        assert!(matches!(moult::past_tense(w), Cow::Owned(_)), "{w:?}");
+        assert!(matches!(moult::past_participle(w), Cow::Owned(_)), "{w:?}");
+    }
+}
+
+#[test]
+fn past_input_with_whitespace_is_unchanged_and_has_no_forms() {
+    // Like `lemmas`, the list functions take one word: anything else is empty.
+    for w in ["", " ", "two words", "take ", " take", "a\tb", "\u{a0}"] {
+        assert_eq!(moult::past_tense_forms(w).count(), 0, "{w:?}");
+        assert_eq!(moult::past_participle_forms(w).count(), 0, "{w:?}");
+        assert!(moult::past_tense_forms(w).is_empty(), "{w:?}");
+    }
+    for w in ["two words", "take ", " take", "a\tb"] {
+        assert!(
+            matches!(moult::past_tense(w), Cow::Borrowed(s) if s == w),
+            "{w:?}"
+        );
+        assert!(
+            matches!(moult::past_participle(w), Cow::Borrowed(s) if s == w),
+            "{w:?}"
+        );
+    }
+}
+
+#[test]
+fn past_forms_is_an_exact_size_iterator() {
+    let forms = moult::past_tense_forms("take");
+    assert_eq!(forms.len(), forms.size_hint().0);
+    assert_eq!(forms.clone().count(), forms.len());
+    assert!(!forms.is_empty());
+    assert!(!format!("{forms:?}").is_empty());
+}

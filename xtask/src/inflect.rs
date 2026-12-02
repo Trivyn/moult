@@ -9,6 +9,8 @@
 //! - `--verb-readings`: `word`, then its verb readings as `lemma:form+form`
 //!   joined by `;`, in candidate order; the forms are `base`, `present`,
 //!   `3sg`, `past`, `pastpart` and `prespart`.
+//! - `--past`: `word`, `past_tense`, `past_participle`, then the
+//!   `past_tense_forms` and `past_participle_forms` joined by `|`, in order.
 
 use moult::PartOfSpeech::{Adjective, Verb};
 use moult::VerbForm;
@@ -20,6 +22,7 @@ pub enum Mode {
     Lemma,
     LemmaCandidates,
     VerbReadings,
+    Past,
 }
 
 pub fn run(mode: Mode) -> Result<(), String> {
@@ -58,6 +61,17 @@ pub fn run(mode: Mode) -> Result<(), String> {
                 inflector.lemmatize(w, Adjective)
             ),
             Mode::VerbReadings => writeln!(out, "{w}\t{}", verb_readings(&inflector, w)),
+            Mode::Past => writeln!(
+                out,
+                "{w}\t{}\t{}\t{}\t{}",
+                inflector.past_tense(w),
+                inflector.past_participle(w),
+                inflector.past_tense_forms(w).collect::<Vec<_>>().join("|"),
+                inflector
+                    .past_participle_forms(w)
+                    .collect::<Vec<_>>()
+                    .join("|")
+            ),
             Mode::LemmaCandidates => writeln!(
                 out,
                 "{w}\t{}\t{}",
