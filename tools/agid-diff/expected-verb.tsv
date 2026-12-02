@@ -16,7 +16,6 @@ ancylosed	ancylose	past+pastpart	past(v)+pastpart(v)	agid-variant
 ancyloseed	ancylose	past+pastpart	past(v)+pastpart(v)	agid-variant
 animized	animize	past+pastpart	past(v)+pastpart(v)	agid-variant
 animizeed	animize	past+pastpart	past(v)+pastpart(v)	agid-variant
-anticked	antic	-	past+pastpart	missing-past
 apotheosed	apotheose	past+pastpart	past(v)+pastpart(v)	agid-variant
 apotheoseed	apotheose	past+pastpart	past(v)+pastpart(v)	agid-variant
 arborised	arborise	past+pastpart	past(v)+pastpart(v)	agid-variant
@@ -424,7 +423,6 @@ symphonized	symphonize	past+pastpart	past(v)+pastpart(v)	agid-variant
 symphonizeed	symphonize	past+pastpart	past(v)+pastpart(v)	agid-variant
 taped	tap	past+pastpart	past(v)+pastpart(v)	agid-variant
 tared	tar	past+pastpart	past(v)+pastpart(v)	agid-variant
-tarmacked	tarmac	-	past+pastpart	missing-past
 teared	tear	past+pastpart	past	extra-participle
 terrassed	terrasse	past+pastpart	past(v)+pastpart(v)	agid-variant
 terrasseed	terrasse	past+pastpart	past(v)+pastpart(v)	agid-variant
@@ -445,6 +443,7 @@ troubleshooted	troubleshoot	-	past+pastpart	missing-past
 twined	twin	past+pastpart	past(v)+pastpart(v)	agid-variant
 twirped	twirp	past+pastpart	past(v)+pastpart(v)	agid-variant
 unbared	unbar	past+pastpart	past(v)+pastpart(v)	agid-variant
+undergrew	undergrow	past	-	extra-past
 undergrown	undergrow	pastpart	past+pastpart	missing-past
 understocked	understock	past+pastpart	past(v)+pastpart(v)	agid-variant
 unfited	unfit	past+pastpart	-	known-limitation
@@ -480,4 +479,4 @@ wraped	wrap	past+pastpart	-	known-limitation
 wrapt	wrap	-	past+pastpart	missing-past
 wrawled	wrawl	past+pastpart	past(v)+pastpart(v)	agid-variant
 writ	write	-	pastpart	missing-participle
-zincked	zinc	-	past+pastpart	missing-past
+zinced	zinc	-	past+pastpart	missing-past

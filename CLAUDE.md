@@ -1,6 +1,6 @@
 # moult
 
-English noun inflection, verb third-person-singular forms, lemmatization and verb readings (`singularize`, `pluralize`, `third_person_singular`, `lemmatize`, `verb_readings`) checked against Open English WordNet. A
+English noun inflection, verb third-person-singular, past tense and past participle forms, lemmatization and verb readings (`singularize`, `pluralize`, `third_person_singular`, `past_tense`, `past_participle`, the `_forms` and `_phrase` variants, `lemmatize`, `verb_readings`) checked against Open English WordNet. A
 suffix rule's output is accepted only when it is a WordNet noun; irregular forms come from
 WordNet's form list; unchecked rules apply only to words WordNet does not contain. The crate
 docs in `src/lib.rs` define the resolution order — keep them and the code in step.
@@ -9,10 +9,12 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
 
 1. **Deterministic, dictionary-checked.** No heuristic guesses without a WordNet check against
    the part of speech being produced (noun for singularize/pluralize/is_noun; verb for
-   third_person_singular; the requested part of speech for lemmas/lemmas_for/lemmatize).
-   The unknown-word fallbacks for singularize and third_person_singular are opt-in
-   (`guess_unknown`); unknown verbs otherwise stay unchanged. They stay conservative:
-   leaving a word unchanged beats inventing a non-word. Lemma candidates never come from guessing.
+   third_person_singular, past_tense and past_participle; the requested part of speech for
+   lemmas/lemmas_for/lemmatize). The unknown-word fallbacks for singularize,
+   third_person_singular and the past forms are opt-in (`guess_unknown`); unknown verbs
+   otherwise stay unchanged. They stay conservative: leaving a word unchanged beats
+   inventing a non-word, and the past guess never doubles a consonant (it refuses a word
+   whose doubling it cannot know). Lemma candidates never come from guessing.
    Verb readings (`verb_readings`) are checked against WordNet verbs and never guessed: their
    lemmas are `lemmas_for(.., Verb)` candidates. `VERB_EXTRA_FORMS` in `src/policy.rs` is the only
    source of verb spellings that neither WordNet's forms nor the suffix rules reach, as a policy
@@ -30,14 +32,14 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
    derived.
 5. **Case is kept.** Lookup is case-insensitive; output keeps the input's case pattern
    (acronyms stay upper case, capitalised words stay capitalised, "Made" gives "Make").
-   All-caps verbs take upper-case suffixes ("LIVE" → "LIVES"), unlike noun acronym
+   All-caps verbs take upper-case suffixes ("LIVE" → "LIVES", "LIVED"), unlike noun acronym
    suffixes ("BOX" → "BOXes"). Lemma candidates (`Lemma::text`) are lower-case dictionary keys.
 6. **One word in, one word out.** `singularize`, `pluralize`, `third_person_singular`,
-   `is_noun`, `lemmas`, `lemmas_for`, `lemmatize` and `verb_readings` take one word; input containing whitespace is returned
-   unchanged (`is_noun`: false; `lemmas`, `verb_readings`: empty). `singularize_phrase` and
+   `past_tense`, `past_participle`, `is_noun`, `lemmas`, `lemmas_for`, `lemmatize` and `verb_readings` take one word; input containing whitespace is returned
+   unchanged (`is_noun`: false; `lemmas`, `verb_readings`, `past_tense_forms`, `past_participle_forms`: empty). `singularize_phrase` and
    `pluralize_phrase` inflect only the final whitespace-separated word and keep the rest
-   byte-for-byte. `third_person_singular_phrase` inflects only the FIRST whitespace-separated
-   word and keeps the rest byte-for-byte. Splitting identifiers (camelCase, snake_case),
+   byte-for-byte. `third_person_singular_phrase`, `past_tense_phrase` and `past_participle_phrase`
+   inflect only the FIRST whitespace-separated word and keep the rest byte-for-byte. Splitting identifiers (camelCase, snake_case),
    choosing the head of a head-initial compound ("attorney general"), and finding the verb
    of a phrase that does not start with it stay the caller's job.
 7. **Consumer-neutral.** This is a public crate: no references to specific downstream

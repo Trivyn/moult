@@ -5,9 +5,10 @@
 
 use crate::inflector::Inflector;
 use crate::lemma;
+use crate::past::has_past_rows;
 use crate::policy::{VERB_EXTRA_FORMS, VERB_PARTS};
 use crate::pos::{PartOfSpeech, LEMMA_CAPACITY};
-use crate::verb_form::{VerbForm, VerbForms};
+use crate::verb_form::VerbForms;
 
 /// One reading of a verb spelling: a lemma, in lower case, and the forms the
 /// spelling can be as that lemma's form.
@@ -85,7 +86,9 @@ impl ExactSizeIterator for VerbReadings<'_> {}
 pub(crate) fn collect<'a>(inflector: &'a Inflector, word: &str, key: &str) -> VerbReadings<'a> {
     let mut out = VerbReadings::new();
     for lemma in lemma::collect(inflector, word, key, Some(PartOfSpeech::Verb)) {
-        let forms = listed(lemma.text, key).unwrap_or_else(|| shape(inflector, lemma.text, key));
+        // Past overrides only add readings; they never block another.
+        let forms = listed(lemma.text, key).unwrap_or_else(|| shape(inflector, lemma.text, key))
+            | inflector.past_override_readings(lemma.text, key);
         if !forms.is_empty() {
             out.push(VerbReading {
                 lemma: lemma.text,
@@ -105,22 +108,6 @@ fn listed(lemma: &str, form: &str) -> Option<VerbForms> {
         .binary_search_by(|&(f, l, _)| (f, l).cmp(&(form, lemma)))
         .ok()
         .map(|i| VERB_EXTRA_FORMS[i].2)
-}
-
-/// Whether a policy row gives `lemma` a past or past participle, which
-/// blocks the regular `-ed` reading.
-fn has_past_rows(lemma: &str) -> bool {
-    let past = |forms: VerbForms| {
-        forms.contains(VerbForm::Past) || forms.contains(VerbForm::PastParticiple)
-    };
-    let start = VERB_PARTS.partition_point(|row| row.0 < lemma);
-    VERB_PARTS[start..]
-        .iter()
-        .take_while(|row| row.0 == lemma)
-        .any(|row| past(row.2))
-        || VERB_EXTRA_FORMS
-            .iter()
-            .any(|row| row.1 == lemma && past(row.2))
 }
 
 /// The forms the shape of `key` gives as a form of `lemma` (both lower

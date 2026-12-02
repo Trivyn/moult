@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::policy;
 use crate::pos::{PartOfSpeech, LEMMA_CAPACITY};
 use crate::rules::{
-    adjective_stems, checked_singular, has_plural_shape, plural, singular_candidates, third_person,
-    verb_stems,
+    adjective_stems, checked_singular, has_plural_shape, plural, regular_past, singular_candidates,
+    third_person, verb_stems,
 };
 use crate::verb_form::{VerbForm, VerbForms};
 use crate::wordnet::{PosTables, Wordnet, LEMMA_POS};
@@ -33,6 +33,11 @@ pub struct Policy<'a> {
     pub verb_parts: &'a [(&'a str, &'a str, VerbForms)],
     /// `(form, lemma, forms)` rows of `VERB_EXTRA_FORMS`.
     pub verb_extra_forms: &'a [(&'a str, &'a str, VerbForms)],
+    pub past_choice: &'a [(&'a str, &'a str, &'a str)],
+    pub past_double: &'a [&'a str],
+    pub past_single: &'a [&'a str],
+    pub past_defective: &'a [&'a str],
+    pub past_variants: &'a [(&'a str, &'a str)],
 }
 
 impl Policy<'static> {
@@ -55,11 +60,16 @@ impl Policy<'static> {
             third_person_excluded: policy::THIRD_PERSON_EXCLUDED,
             verb_parts: policy::VERB_PARTS,
             verb_extra_forms: policy::VERB_EXTRA_FORMS,
+            past_choice: policy::PAST_CHOICE,
+            past_double: policy::PAST_DOUBLE,
+            past_single: policy::PAST_SINGLE,
+            past_defective: policy::PAST_DEFECTIVE,
+            past_variants: policy::PAST_VARIANTS,
         }
     }
 }
 
-impl Policy<'_> {
+impl<'a> Policy<'a> {
     fn has_invariant(&self, w: &str) -> bool {
         self.invariant.contains(&w)
     }
@@ -102,6 +112,77 @@ impl Policy<'_> {
             return form.to_string();
         }
         third_person(lemma, self.o_es.contains(&lemma))
+    }
+
+    /// The forms of `lemma`'s rows in `slot`: [`policy::VERB_PARTS`] rows in
+    /// table order, then [`policy::VERB_EXTRA_FORMS`] rows in table order.
+    fn slot_rows(&self, lemma: &str, slot: VerbForm) -> Vec<&'a str> {
+        let parts = self.verb_parts.iter().map(|&(l, f, forms)| (l, f, forms));
+        let extra = self
+            .verb_extra_forms
+            .iter()
+            .map(|&(f, l, forms)| (l, f, forms));
+        parts
+            .chain(extra)
+            .filter(|&(l, _, forms)| l == lemma && forms.contains(slot))
+            .map(|(_, f, _)| f)
+            .collect()
+    }
+
+    /// The doubled past WordNet lists for `lemma`, if its last letter is a
+    /// consonant other than `w`, `x` or `y` (a final `c` takes `k`), and
+    /// LEMMA_EXCLUDED leaves the row in the generated tables the runtime reads.
+    fn wn_doubled(&self, wn: &Wordnet, lemma: &str) -> Option<String> {
+        let last = lemma.chars().last()?;
+        if !past_double_cons(last) {
+            return None;
+        }
+        let form = if last == 'c' {
+            format!("{lemma}ked")
+        } else {
+            format!("{lemma}{last}ed")
+        };
+        let excluded = self
+            .lemma_excluded
+            .contains(&(form.as_str(), PartOfSpeech::Verb, lemma));
+        (!excluded && wn.verb.forms.contains(&(form.clone(), lemma.to_string()))).then_some(form)
+    }
+
+    /// Whether WordNet's doubling is kept as the American spelling.
+    fn keeps_wn_doubling(&self, wn: &Wordnet, lemma: &str) -> bool {
+        self.wn_doubled(wn, lemma).is_some()
+            && !lemma.ends_with('l')
+            && !self.past_single.contains(&lemma)
+    }
+
+    /// Whether the American past of `lemma` doubles its final consonant.
+    fn doubles(&self, wn: &Wordnet, lemma: &str) -> bool {
+        self.past_double.contains(&lemma) || self.keeps_wn_doubling(wn, lemma)
+    }
+
+    /// The British doubling WordNet lists when the canonical past is single.
+    fn british_doubling(&self, wn: &Wordnet, lemma: &str) -> Option<String> {
+        self.wn_doubled(wn, lemma)
+            .filter(|_| !self.keeps_wn_doubling(wn, lemma) && !self.past_double.contains(&lemma))
+    }
+
+    /// The `(past, participle)` the runtime gives a known verb lemma: its
+    /// PAST_CHOICE row, else its first rows, else the regular past.
+    fn runtime_past(&self, wn: &Wordnet, lemma: &str) -> (String, String) {
+        if self.past_defective.contains(&lemma) {
+            return (lemma.to_string(), lemma.to_string());
+        }
+        if let Some(&(_, p, pp)) = self.past_choice.iter().find(|r| r.0 == lemma) {
+            return (p.to_string(), pp.to_string());
+        }
+        let first = |slot| self.slot_rows(lemma, slot).first().map(|f| f.to_string());
+        match (first(VerbForm::Past), first(VerbForm::PastParticiple)) {
+            (Some(p), Some(pp)) => (p, pp),
+            _ => {
+                let r = regular_past(lemma, self.doubles(wn, lemma));
+                (r.clone(), r)
+            }
+        }
     }
 
     fn singular_choice(&self, w: &str) -> bool {
@@ -269,6 +350,17 @@ pub struct Analysis {
     /// `(lemma, form)` WordNet verb forms that neither a `VERB_PARTS` row nor
     /// the shape rules explain, sorted. Refused until classified.
     pub verb_parts_unclassified: Vec<(String, String)>,
+    /// `(lemma, past rows, participle rows)` of lemmas with more than one row
+    /// in a past slot and no PAST_CHOICE row. Refused until classified.
+    pub past_choice_unclassified: Vec<(String, Vec<String>, Vec<String>)>,
+    /// Counts for the report: lemmas with past rows, of those with a
+    /// PAST_CHOICE row, and the lemmas without past rows by how they double.
+    pub past_with_rows: usize,
+    pub past_with_choice: usize,
+    pub past_wn_doubled: usize,
+    pub past_l_single: usize,
+    pub past_double_used: usize,
+    pub past_single_used: usize,
     pub problems: Vec<String>,
 }
 
@@ -402,6 +494,11 @@ impl<'a> PosIndex<'a> {
         }
         out
     }
+}
+
+/// A last letter after which the past may double: a consonant but `w`, `x`, `y`.
+fn past_double_cons(c: char) -> bool {
+    is_cons(c) && !matches!(c, 'w' | 'x' | 'y')
 }
 
 fn is_cons(c: char) -> bool {
@@ -719,8 +816,28 @@ pub fn analyze(wn: &Wordnet, pol: &Policy) -> Analysis {
         l2,
         max_candidates,
         verb_parts_unclassified: unclassified_verb_parts(wn, pol),
+        past_choice_unclassified: unclassified_past_choice(wn, pol),
+        past_with_rows: 0,
+        past_with_choice: 0,
+        past_wn_doubled: 0,
+        past_l_single: 0,
+        past_double_used: 0,
+        past_single_used: 0,
         problems: Vec::new(),
     };
+    for l in &wn.verb.lemmas {
+        if pol.has_past_rows(l, None) {
+            an.past_with_rows += 1;
+            an.past_with_choice += pol.past_choice.iter().any(|r| r.0 == l) as usize;
+        } else {
+            let wn_d = pol.wn_doubled(wn, l).is_some();
+            an.past_wn_doubled += pol.keeps_wn_doubling(wn, l) as usize;
+            an.past_l_single +=
+                (wn_d && l.ends_with('l') && !pol.past_double.contains(&l.as_str())) as usize;
+            an.past_double_used += pol.past_double.contains(&l.as_str()) as usize;
+            an.past_single_used += pol.past_single.contains(&l.as_str()) as usize;
+        }
+    }
     an.problems = validate(wn, pol, &an);
     let (word, count) = &an.max_candidates;
     if *count > LEMMA_CAPACITY - 4 {
@@ -859,6 +976,27 @@ fn unclassified_verb_parts(wn: &Wordnet, pol: &Policy) -> Vec<(String, String)> 
         .collect();
     out.sort();
     out
+}
+
+/// Lemmas with past rows that offer more than one form in the past or the
+/// participle slot and have no PAST_CHOICE row, sorted by lemma.
+fn unclassified_past_choice(wn: &Wordnet, pol: &Policy) -> Vec<(String, Vec<String>, Vec<String>)> {
+    let own = |rows: Vec<&str>| rows.into_iter().map(String::from).collect::<Vec<_>>();
+    wn.verb
+        .lemmas
+        .iter()
+        .filter(|l| {
+            pol.has_past_rows(l, None) && !pol.past_choice.iter().any(|r| r.0 == l.as_str())
+        })
+        .map(|l| {
+            (
+                l.clone(),
+                own(pol.slot_rows(l, VerbForm::Past)),
+                own(pol.slot_rows(l, VerbForm::PastParticiple)),
+            )
+        })
+        .filter(|(_, p, pp)| p.len() > 1 || pp.len() > 1)
+        .collect()
 }
 
 /// Every answer a SINGULAR_CHOICE for `input` may name: lemmas of WordNet
@@ -1276,6 +1414,7 @@ fn validate(wn: &Wordnet, pol: &Policy, an: &Analysis) -> Vec<String> {
         }
     }
     validate_verb_parts(wn, pol, &mut out);
+    validate_past(wn, pol, &mut out);
     out
 }
 
@@ -1370,6 +1509,198 @@ fn validate_verb_parts(wn: &Wordnet, pol: &Policy, out: &mut Vec<String>) {
     }
 }
 
+/// Problems with the past tense tables and their completeness.
+fn validate_past(wn: &Wordnet, pol: &Policy, out: &mut Vec<String>) {
+    let is_verb = |w: &str| w.to_lowercase() == w && wn.verb.lemmas.contains(w);
+    let barred = |w: &str| pol.modals.contains(&w) || pol.past_defective.contains(&w);
+    for w in pol.past_choice.windows(2).filter(|w| w[0].0 >= w[1].0) {
+        out.push(format!(
+            "PAST_CHOICE {:?}: not sorted by lemma, or duplicate lemma after {:?}",
+            w[1], w[0]
+        ));
+    }
+    for &(lemma, past, part) in pol.past_choice {
+        let name = format!("PAST_CHOICE ({lemma:?}, {past:?}, {part:?})");
+        if !is_verb(lemma) {
+            out.push(format!("{name}: not a lower-case WordNet verb lemma"));
+        }
+        if barred(lemma) {
+            out.push(format!("{name}: a modal or PAST_DEFECTIVE verb"));
+        }
+        if pol.has_past_rows(lemma, None) {
+            let pasts = pol.slot_rows(lemma, VerbForm::Past);
+            let parts = pol.slot_rows(lemma, VerbForm::PastParticiple);
+            if !pasts.contains(&past) || !parts.contains(&part) {
+                out.push(format!(
+                    "{name}: past/participle is not a VERB_PARTS or VERB_EXTRA_FORMS row of that slot"
+                ));
+            }
+            if pasts.len() <= 1 && parts.len() <= 1 {
+                out.push(format!(
+                    "{name}: redundant, the lemma has one form per slot"
+                ));
+            }
+        } else {
+            for form in [past, part] {
+                if !form.ends_with("ed") || !is_rule_spelling(form, lemma) {
+                    out.push(format!(
+                        "{name}: {form:?} is not a rule spelling of the lemma"
+                    ));
+                }
+                // A verb table row would decide the form's reading instead.
+                if pol.verb_part(lemma, form).is_some()
+                    || pol
+                        .verb_extra_forms
+                        .iter()
+                        .any(|&(f, l, _)| f == form && l == lemma)
+                {
+                    out.push(format!(
+                        "{name}: {form:?} has a verb table row, which decides its reading"
+                    ));
+                }
+            }
+            let regular = regular_past(lemma, pol.doubles(wn, lemma));
+            if past == regular && part == regular {
+                out.push(format!("{name}: redundant, the regular past is the same"));
+            }
+        }
+    }
+    for (name, list) in [
+        ("PAST_DOUBLE", pol.past_double),
+        ("PAST_SINGLE", pol.past_single),
+        ("PAST_DEFECTIVE", pol.past_defective),
+    ] {
+        for w in list.windows(2).filter(|w| w[0] >= w[1]) {
+            out.push(format!(
+                "{name} {:?}: not sorted, or duplicate entry after {:?}",
+                w[1], w[0]
+            ));
+        }
+        for &l in list {
+            if !is_verb(l) {
+                out.push(format!("{name} {l:?}: not a lower-case WordNet verb lemma"));
+            }
+            if pol.has_past_rows(l, None) {
+                out.push(format!("{name} {l:?}: the lemma has past rows"));
+            }
+            if name != "PAST_DEFECTIVE" && barred(l) {
+                out.push(format!("{name} {l:?}: a modal or PAST_DEFECTIVE verb"));
+            }
+            if name == "PAST_DEFECTIVE" && pol.modals.contains(&l) {
+                out.push(format!("{name} {l:?}: a modal"));
+            }
+        }
+    }
+    let verbs = PosIndex::new(wn, pol, PartOfSpeech::Verb);
+    for &l in pol.past_double {
+        if pol.past_single.contains(&l) {
+            out.push(format!("PAST_DOUBLE {l:?}: also in PAST_SINGLE"));
+        }
+        if !l.chars().last().is_some_and(past_double_cons) {
+            out.push(format!(
+                "PAST_DOUBLE {l:?}: does not end in a consonant other than w, x, y"
+            ));
+        }
+        if pol.keeps_wn_doubling(wn, l) {
+            out.push(format!(
+                "PAST_DOUBLE {l:?}: redundant, WordNet's doubled row already says it"
+            ));
+        }
+        // The runtime's past must read back as a past of the lemma.
+        let doubled = regular_past(l, true);
+        if l.chars().last().is_some_and(past_double_cons) && !verbs.reaches(&doubled, l) {
+            out.push(format!(
+                "PAST_DOUBLE {l:?}: no rule leads {doubled:?} back to the lemma; list it in VERB_EXTRA_FORMS"
+            ));
+        }
+    }
+    for &l in pol.past_single {
+        if pol.wn_doubled(wn, l).is_none() {
+            out.push(format!(
+                "PAST_SINGLE {l:?}: stale, WordNet lists no doubled past"
+            ));
+        }
+        if l.ends_with('l') {
+            out.push(format!(
+                "PAST_SINGLE {l:?}: redundant, the -l rule already writes it single"
+            ));
+        }
+    }
+    for w in pol.past_variants.windows(2).filter(|w| w[0] >= w[1]) {
+        out.push(format!(
+            "PAST_VARIANTS {:?}: not sorted by (form, lemma), or duplicate entry after {:?}",
+            w[1], w[0]
+        ));
+    }
+    for &(form, lemma) in pol.past_variants {
+        let name = format!("PAST_VARIANTS ({form:?}, {lemma:?})");
+        if !wn
+            .verb
+            .forms
+            .contains(&(form.to_string(), lemma.to_string()))
+        {
+            out.push(format!("{name}: stale, not a WordNet verb form"));
+            continue;
+        }
+        // The runtime lists variants only for a verb without past rows, where
+        // an -ed form reads back as its past.
+        if !form.ends_with("ed")
+            || form == lemma
+            || pol.verb_part(lemma, form).is_some()
+            || pol
+                .verb_extra_forms
+                .iter()
+                .any(|&(f, l, _)| f == form && l == lemma)
+            || pol.has_past_rows(lemma, None)
+            || pol.modals.contains(&lemma)
+            || pol.past_defective.contains(&lemma)
+        {
+            out.push(format!(
+                "{name}: not an -ed form of a verb without past rows, modal or PAST_DEFECTIVE entry, or a verb table row decides its reading"
+            ));
+            continue;
+        }
+        let (past, part) = pol.runtime_past(wn, lemma);
+        if form == past || form == part || pol.british_doubling(wn, lemma).as_deref() == Some(form)
+        {
+            out.push(format!(
+                "{name}: redundant, the canonical past or its British doubling"
+            ));
+        }
+    }
+    for lemma in &wn.verb.lemmas {
+        if !pol.has_past_rows(lemma, None) {
+            continue;
+        }
+        if pol.slot_rows(lemma, VerbForm::Past).is_empty() {
+            out.push(format!(
+                "VERB_PARTS/VERB_EXTRA_FORMS {lemma:?}: no past row"
+            ));
+        }
+        if pol.slot_rows(lemma, VerbForm::PastParticiple).is_empty() {
+            out.push(format!(
+                "VERB_PARTS/VERB_EXTRA_FORMS {lemma:?}: no past participle row"
+            ));
+        }
+    }
+    for (form, lemma) in &wn.verb.forms {
+        if !form.ends_with("ed") || form == lemma || pol.has_past_rows(lemma, None) || barred(lemma)
+        {
+            continue;
+        }
+        let (past, part) = pol.runtime_past(wn, lemma);
+        if *form != past
+            && *form != part
+            && pol.british_doubling(wn, lemma).as_deref() != Some(form.as_str())
+            && !pol.past_variants.contains(&(form.as_str(), lemma.as_str()))
+        {
+            out.push(format!(
+                "PAST_VARIANTS ({form:?}, {lemma:?}): unclassified WordNet -ed form (canonical past is {past:?})"
+            ));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1416,6 +1747,11 @@ mod tests {
             third_person_excluded: &[],
             verb_parts: &[],
             verb_extra_forms: &[],
+            past_choice: &[],
+            past_double: &[],
+            past_single: &[],
+            past_defective: &[],
+            past_variants: &[],
         }
     }
 
@@ -1504,7 +1840,7 @@ mod tests {
             singular_choice: &[("cookies", "cookie"), ("leaves", "leaves")],
             ..no_policy()
         };
-        assert!(problems(&wn, &ok).is_empty());
+        assert!(problems(&wn, &ok).is_empty(), "{:?}", problems(&wn, &ok));
         let bad = Policy {
             singular_choice: &[("cookies", "man")],
             ..no_policy()
@@ -2173,7 +2509,7 @@ mod tests {
                 ("take", "taken", PART),
                 ("take", "took", PAST),
             ],
-            verb_extra_forms: &[("overate", "overeat", PAST)],
+            verb_extra_forms: &[("overate", "overeat", PAST), ("overeaten", "overeat", PART)],
             ..no_policy()
         }
     }
@@ -2460,5 +2796,303 @@ mod tests {
         assert!(p
             .iter()
             .any(|x| x.contains("\"crowd\"") && x.contains("LEMMA_CAPACITY")));
+    }
+    fn past_wordnet() -> Wordnet {
+        let mut wn = Wordnet::default();
+        for verb in [
+            "stop", "visit", "cancel", "control", "panic", "hang", "be", "beware", "flambe",
+            "worship", "chivy", "walk", "blog", "zinc",
+        ] {
+            wn.verb.lemmas.insert(verb.into());
+        }
+        for (form, lemma) in [
+            ("stopped", "stop"),
+            ("visited", "visit"),
+            ("cancelled", "cancel"),
+            ("canceled", "cancel"),
+            ("controlled", "control"),
+            ("panicked", "panic"),
+            ("hung", "hang"),
+            ("hanged", "hang"),
+            ("worshipped", "worship"),
+            ("chivvied", "chivy"),
+            ("walked", "walk"),
+        ] {
+            wn.verb.forms.insert((form.into(), lemma.into()));
+        }
+        wn
+    }
+
+    fn past_policy() -> Policy<'static> {
+        Policy {
+            verb_parts: &[("hang", "hanged", PAST_PART), ("hang", "hung", PAST_PART)],
+            past_choice: &[("hang", "hung", "hung")],
+            past_single: &["worship"],
+            past_defective: &["beware"],
+            past_variants: &[("chivvied", "chivy")],
+            ..no_policy()
+        }
+    }
+
+    #[test]
+    fn past_policy_clean() {
+        let wn = past_wordnet();
+        let an = analyze(&wn, &past_policy());
+        assert!(an.problems.is_empty(), "{:?}", an.problems);
+        assert!(an.past_choice_unclassified.is_empty());
+        let pol = past_policy();
+        assert_eq!(pol.runtime_past(&wn, "stop").0, "stopped");
+        assert_eq!(pol.runtime_past(&wn, "cancel").0, "canceled");
+        assert_eq!(pol.runtime_past(&wn, "worship").0, "worshiped");
+        assert_eq!(pol.runtime_past(&wn, "panic").0, "panicked");
+        assert_eq!(pol.runtime_past(&wn, "hang").1, "hung");
+        // LEMMA_EXCLUDED drops the doubled row from the runtime tables, so
+        // the model no longer doubles either.
+        let excluded = Policy {
+            lemma_excluded: &[("stopped", PartOfSpeech::Verb, "stop")],
+            ..past_policy()
+        };
+        assert_eq!(excluded.runtime_past(&wn, "stop").0, "stoped");
+    }
+
+    #[test]
+    fn past_choice_is_required_and_checked() {
+        let wn = past_wordnet();
+        let an = analyze(
+            &wn,
+            &Policy {
+                past_choice: &[],
+                ..past_policy()
+            },
+        );
+        assert_eq!(
+            an.past_choice_unclassified,
+            [(
+                "hang".to_string(),
+                vec!["hanged".to_string(), "hung".to_string()],
+                vec!["hanged".to_string(), "hung".to_string()]
+            )]
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_choice: &[("hang", "hanged", "hunged")],
+                ..past_policy()
+            },
+            &["PAST_CHOICE", "not a VERB_PARTS or VERB_EXTRA_FORMS row"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                verb_parts: &[("hang", "hung", PAST_PART)],
+                ..past_policy()
+            },
+            &["PAST_CHOICE", "redundant"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_choice: &[("hang", "hung", "hung"), ("flambe", "flambed", "flambed")],
+                ..past_policy()
+            },
+            &["PAST_CHOICE", "flambe", "not sorted"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_choice: &[("hang", "hung", "hung"), ("walk", "walked", "walked")],
+                ..past_policy()
+            },
+            &["PAST_CHOICE", "walk", "redundant"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_choice: &[("beware", "bewared", "bewared"), ("hang", "hung", "hung")],
+                ..past_policy()
+            },
+            &["PAST_CHOICE", "beware", "PAST_DEFECTIVE"],
+        );
+        // A rule-spelling choice for a lemma without past rows is accepted.
+        let ok = problems(
+            &wn,
+            &Policy {
+                past_choice: &[("hang", "hung", "hung"), ("walk", "walkd", "walked")],
+                ..past_policy()
+            },
+        );
+        assert!(ok.iter().any(|p| p.contains("walkd")), "{ok:?}");
+        // A verb table row for a chosen form would decide its reading.
+        has_problem(
+            &wn,
+            &Policy {
+                verb_parts: &[
+                    ("flambe", "flambeed", VerbForms::PRESENT_PARTICIPLE),
+                    ("hang", "hanged", PAST_PART),
+                    ("hang", "hung", PAST_PART),
+                ],
+                past_choice: &[("flambe", "flambeed", "flambeed"), ("hang", "hung", "hung")],
+                ..past_policy()
+            },
+            &["PAST_CHOICE", "flambeed", "verb table row"],
+        );
+    }
+
+    #[test]
+    fn past_double_and_single_are_checked() {
+        let wn = past_wordnet();
+        // stop is doubled by WordNet already.
+        has_problem(
+            &wn,
+            &Policy {
+                past_double: &["stop"],
+                ..past_policy()
+            },
+            &["PAST_DOUBLE", "stop", "redundant"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_double: &["flambe"],
+                ..past_policy()
+            },
+            &["PAST_DOUBLE", "flambe", "consonant"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_double: &["walk", "visit"],
+                ..past_policy()
+            },
+            &["PAST_DOUBLE", "not sorted"],
+        );
+        // blog has no WordNet -ed row, so PAST_DOUBLE settles it.
+        let ok = Policy {
+            past_double: &["blog"],
+            ..past_policy()
+        };
+        assert!(problems(&wn, &ok).is_empty(), "{:?}", problems(&wn, &ok));
+        assert_eq!(ok.runtime_past(&wn, "blog").0, "blogged");
+        // No rule leads "zincked" back to zinc: it belongs in VERB_EXTRA_FORMS.
+        has_problem(
+            &wn,
+            &Policy {
+                past_double: &["zinc"],
+                ..past_policy()
+            },
+            &["PAST_DOUBLE", "\"zincked\"", "VERB_EXTRA_FORMS"],
+        );
+        // WordNet's single "visited" contradicts a PAST_DOUBLE entry for visit.
+        has_problem(
+            &wn,
+            &Policy {
+                past_double: &["visit"],
+                ..past_policy()
+            },
+            &["PAST_VARIANTS", "\"visited\"", "unclassified"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_single: &["visit", "worship"],
+                ..past_policy()
+            },
+            &["PAST_SINGLE", "visit", "stale"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_single: &["cancel", "worship"],
+                ..past_policy()
+            },
+            &["PAST_SINGLE", "cancel", "redundant"],
+        );
+    }
+
+    #[test]
+    fn past_variants_are_audited() {
+        let wn = past_wordnet();
+        has_problem(
+            &wn,
+            &Policy {
+                past_variants: &[],
+                ..past_policy()
+            },
+            &["PAST_VARIANTS", "chivvied", "unclassified"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_variants: &[("chivvied", "chivy"), ("zzed", "chivy")],
+                ..past_policy()
+            },
+            &["PAST_VARIANTS", "zzed", "stale"],
+        );
+        has_problem(
+            &wn,
+            &Policy {
+                past_variants: &[("chivvied", "chivy"), ("walked", "walk")],
+                ..past_policy()
+            },
+            &["PAST_VARIANTS", "walked", "redundant"],
+        );
+        // A variant must be an -ed form of a verb without past rows: hang's
+        // rows already list its forms, and "-ing" is no past.
+        has_problem(
+            &wn,
+            &Policy {
+                past_variants: &[("chivvied", "chivy"), ("hung", "hang")],
+                ..past_policy()
+            },
+            &["PAST_VARIANTS", "hung", "not an -ed form"],
+        );
+        let mut ing = past_wordnet();
+        ing.verb.forms.insert(("stopping".into(), "stop".into()));
+        has_problem(
+            &ing,
+            &Policy {
+                past_variants: &[("chivvied", "chivy"), ("stopping", "stop")],
+                ..past_policy()
+            },
+            &["PAST_VARIANTS", "stopping", "not an -ed form"],
+        );
+        // A verb table row would decide the variant's reading instead.
+        has_problem(
+            &wn,
+            &Policy {
+                verb_parts: &[
+                    ("chivy", "chivvied", VerbForms::PRESENT_PARTICIPLE),
+                    ("hang", "hanged", PAST_PART),
+                    ("hang", "hung", PAST_PART),
+                ],
+                ..past_policy()
+            },
+            &["PAST_VARIANTS", "chivvied", "verb table row"],
+        );
+        // A form equal to its lemma reads as the base, not a past.
+        let mut seed = past_wordnet();
+        seed.verb.lemmas.insert("seed".into());
+        seed.verb.forms.insert(("seed".into(), "seed".into()));
+        has_problem(
+            &seed,
+            &Policy {
+                past_variants: &[("chivvied", "chivy"), ("seed", "seed")],
+                ..past_policy()
+            },
+            &["PAST_VARIANTS", "\"seed\"", "not an -ed form"],
+        );
+    }
+
+    #[test]
+    fn participle_without_past_is_a_problem() {
+        let wn = past_wordnet();
+        has_problem(
+            &wn,
+            &Policy {
+                verb_extra_forms: &[("walken", "walk", PART)],
+                ..past_policy()
+            },
+            &["\"walk\"", "no past row"],
+        );
     }
 }

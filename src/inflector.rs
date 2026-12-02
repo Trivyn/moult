@@ -8,12 +8,15 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use crate::case::{restore, Lower, Origin};
+use crate::inflected_forms::InflectedForms;
 use crate::lemma::{self, Lemmas};
+use crate::past::{self, Slot};
 use crate::pos::PartOfSpeech;
 use crate::resolve::{
     acronym_stem, fallback_singular, is_invariant, is_noun_key, plural, plural_origin,
     reads_as_plural, resolve, Sing,
 };
+use crate::verb_form::VerbForms;
 use crate::verb_reading::{self, VerbReadings};
 
 /// An inflector with a set of caller-supplied overrides. It is immutable and
@@ -50,6 +53,14 @@ pub struct Inflector {
     third_person: Vec<(Box<str>, Box<str>)>,
     /// Forms of third person overrides, sorted.
     third_person_forms: Vec<Box<str>>,
+    /// `(verb, form)` past tense overrides, sorted by verb.
+    past_tense: Vec<(Box<str>, Box<str>)>,
+    /// Forms of past tense overrides, sorted.
+    past_tense_forms: Vec<Box<str>>,
+    /// `(verb, form)` past participle overrides, sorted by verb.
+    past_participle: Vec<(Box<str>, Box<str>)>,
+    /// Forms of past participle overrides, sorted.
+    past_participle_forms: Vec<Box<str>>,
     /// Sorted.
     invariant: Vec<Box<str>>,
     /// `(form, part of speech, lemma)` for verbs, adjectives and adverbs,
@@ -59,6 +70,9 @@ pub struct Inflector {
     /// see [`InflectorBuilder::guess_unknown`].
     guess_unknown: bool,
 }
+
+/// `(verb, form)` overrides of one slot, sorted by verb.
+type VerbPairs = [(Box<str>, Box<str>)];
 
 /// What an override says about a word.
 pub(crate) enum Over<'a> {
@@ -76,6 +90,10 @@ impl Inflector {
             by_plural: Vec::new(),
             third_person: Vec::new(),
             third_person_forms: Vec::new(),
+            past_tense: Vec::new(),
+            past_tense_forms: Vec::new(),
+            past_participle: Vec::new(),
+            past_participle_forms: Vec::new(),
             invariant: Vec::new(),
             lemmas: Vec::new(),
             guess_unknown: false,
@@ -253,6 +271,191 @@ impl Inflector {
     /// ```
     pub fn third_person_singular_phrase<'a>(&self, phrase: &'a str) -> Cow<'a, str> {
         self.first_word(phrase, |word| self.third_person_singular(word))
+    }
+
+    /// The past tense of the English verb `verb`.
+    ///
+    /// Overrides come first
+    /// ([`InflectorBuilder::past_tense`]), then the order in
+    /// [Past tense and past participle](crate#past-tense-and-past-participle).
+    /// With [`guess_unknown(true)`](InflectorBuilder::guess_unknown) an unknown
+    /// verb gets the regular form, never with a doubled consonant. Returns
+    /// [`Cow::Borrowed`] when unchanged and keeps the input's case. Use
+    /// [`past_tense_phrase`](Self::past_tense_phrase) for a phrase.
+    ///
+    /// ```
+    /// let inflector = moult::Inflector::builder()
+    ///     .past_tense("dream", "dreamt")
+    ///     .guess_unknown(true)
+    ///     .build()
+    ///     .unwrap();
+    /// assert_eq!(inflector.past_tense("dream"), "dreamt");
+    /// assert_eq!(inflector.past_tense("dreamt"), "dreamt");
+    /// assert_eq!(inflector.past_tense("dockerize"), "dockerized");
+    /// assert_eq!(moult::past_tense("dockerize"), "dockerize");
+    /// ```
+    pub fn past_tense<'a>(&self, verb: &'a str) -> Cow<'a, str> {
+        self.past(verb, Slot::Past)
+    }
+
+    /// The past participle of the English verb `verb`.
+    ///
+    /// The contract is that of [`past_tense`](Self::past_tense), with
+    /// [`InflectorBuilder::past_participle`] overrides. Use
+    /// [`past_participle_phrase`](Self::past_participle_phrase) for a phrase.
+    ///
+    /// ```
+    /// let inflector = moult::Inflector::builder()
+    ///     .past_participle("show", "showed")
+    ///     .build()
+    ///     .unwrap();
+    /// assert_eq!(inflector.past_participle("show"), "showed");
+    /// assert_eq!(moult::past_participle("show"), "shown");
+    /// ```
+    pub fn past_participle<'a>(&self, verb: &'a str) -> Cow<'a, str> {
+        self.past(verb, Slot::Participle)
+    }
+
+    /// The past tense of `phrase`: its first word is inflected with
+    /// [`past_tense`](Self::past_tense); the rest is kept byte for byte.
+    ///
+    /// The first run of non-whitespace characters changes; text around it is
+    /// kept byte for byte. Empty or all-whitespace input is unchanged. Returns
+    /// [`Cow::Borrowed`] when unchanged. Choosing a phrase whose first word is
+    /// its verb is the caller's job.
+    ///
+    /// ```
+    /// let inflector = moult::Inflector::new();
+    /// assert_eq!(inflector.past_tense_phrase("  carry out\n"), "  carried out\n");
+    /// ```
+    pub fn past_tense_phrase<'a>(&self, phrase: &'a str) -> Cow<'a, str> {
+        self.first_word(phrase, |word| self.past_tense(word))
+    }
+
+    /// The past participle of `phrase`: its first word is inflected with
+    /// [`past_participle`](Self::past_participle); the rest is kept byte for
+    /// byte, as in [`past_tense_phrase`](Self::past_tense_phrase).
+    ///
+    /// ```
+    /// let inflector = moult::Inflector::new();
+    /// assert_eq!(inflector.past_participle_phrase("take place in"), "taken place in");
+    /// ```
+    pub fn past_participle_phrase<'a>(&self, phrase: &'a str) -> Cow<'a, str> {
+        self.first_word(phrase, |word| self.past_participle(word))
+    }
+
+    /// Every past tense form of `verb`, the canonical one first.
+    ///
+    /// The first item is [`past_tense`](Self::past_tense)'s answer, an
+    /// override's form first when there is one. Items keep the input's case
+    /// and never repeat. Each item of a lower-case WordNet verb reads back
+    /// through [`verb_readings`](Self::verb_readings) as a past of the verb;
+    /// the [crate docs](crate#past-tense-and-past-participle) list the exceptions. Input
+    /// that is empty or contains whitespace gives no forms; an unchanged word
+    /// gives itself.
+    ///
+    /// ```
+    /// let inflector = moult::Inflector::new();
+    /// assert_eq!(inflector.past_tense_forms("cancel").collect::<Vec<_>>(), ["canceled", "cancelled"]);
+    /// assert!(inflector.past_tense_forms("").is_empty());
+    /// ```
+    pub fn past_tense_forms<'a>(&self, verb: &'a str) -> InflectedForms<'a> {
+        self.forms(verb, Slot::Past)
+    }
+
+    /// Every past participle form of `verb`, the canonical one first, with
+    /// the contract of [`past_tense_forms`](Self::past_tense_forms).
+    ///
+    /// ```
+    /// let inflector = moult::Inflector::new();
+    /// assert_eq!(inflector.past_participle_forms("take").collect::<Vec<_>>(), ["taken"]);
+    /// ```
+    pub fn past_participle_forms<'a>(&self, verb: &'a str) -> InflectedForms<'a> {
+        self.forms(verb, Slot::Participle)
+    }
+
+    /// The form of `verb` in `slot`: the override, else `past::resolve`.
+    fn past<'a>(&self, verb: &'a str, slot: Slot) -> Cow<'a, str> {
+        let low = Lower::new(verb);
+        let key = low.as_str();
+        if let Some(form) = self.over_slot(slot, key) {
+            return form.map_or(Cow::Borrowed(verb), |f| changed(verb, key, f, Origin::Form));
+        }
+        match past::resolve(self, verb, key, slot, self.guess_unknown) {
+            Some(form) => changed(verb, key, &form, Origin::Form),
+            None => Cow::Borrowed(verb),
+        }
+    }
+
+    /// The forms of `verb` in `slot`, each with the input's case: the
+    /// override first, then those of `past::each_form`, or the input itself
+    /// when neither gives one. An override form given as input is already a
+    /// form of its verb, so it lists only itself, as the word function
+    /// returns it unchanged.
+    fn forms<'a>(&self, verb: &'a str, slot: Slot) -> InflectedForms<'a> {
+        let mut out = InflectedForms::new();
+        if verb.is_empty() || verb.chars().any(char::is_whitespace) {
+            return out;
+        }
+        let low = Lower::new(verb);
+        let key = low.as_str();
+        match self.over_slot(slot, key) {
+            Some(None) => {
+                out.push(Cow::Borrowed(verb));
+                return out;
+            }
+            Some(Some(form)) => out.push(changed(verb, key, form, Origin::Form)),
+            None => {}
+        }
+        past::each_form(self, verb, key, slot, self.guess_unknown, |form| {
+            out.push(changed(verb, key, form, Origin::Form));
+        });
+        if out.is_empty() {
+            out.push(Cow::Borrowed(verb));
+        }
+        out
+    }
+
+    /// The overrides of `slot`: `(verb, form)` sorted by verb, and the
+    /// sorted forms.
+    fn slot_overrides(&self, slot: Slot) -> (&VerbPairs, &[Box<str>]) {
+        match slot {
+            Slot::Past => (&self.past_tense, &self.past_tense_forms),
+            Slot::Participle => (&self.past_participle, &self.past_participle_forms),
+        }
+    }
+
+    /// The readings the past overrides give `form` as a form of `lemma`
+    /// (both lower case): [`VerbForms::PAST`] when `form` is the past tense
+    /// override of `lemma`, and [`VerbForms::PAST_PARTICIPLE`] likewise.
+    pub(crate) fn past_override_readings(&self, lemma: &str, form: &str) -> VerbForms {
+        let mut out = VerbForms::empty();
+        for (slot, reading) in [
+            (Slot::Past, VerbForms::PAST),
+            (Slot::Participle, VerbForms::PAST_PARTICIPLE),
+        ] {
+            let (by_verb, _) = self.slot_overrides(slot);
+            if let Ok(i) = by_verb.binary_search_by(|(v, _)| (**v).cmp(lemma)) {
+                if *by_verb[i].1 == *form {
+                    out |= reading;
+                }
+            }
+        }
+        out
+    }
+
+    /// What the overrides of one slot say about the lower-case `key`: its
+    /// form, `None` inside when the key is already an override form, and
+    /// `None` outside when no override applies.
+    fn over_slot(&self, slot: Slot, key: &str) -> Option<Option<&str>> {
+        let (by_verb, forms) = self.slot_overrides(slot);
+        if let Ok(i) = by_verb.binary_search_by(|(v, _)| (**v).cmp(key)) {
+            return Some(Some(&by_verb[i].1));
+        }
+        forms
+            .binary_search_by(|f| (**f).cmp(key))
+            .is_ok()
+            .then_some(None)
     }
 
     /// The singular form of the English noun phrase `phrase`: its last word
@@ -499,6 +702,8 @@ fn finish(word: &str, result: String) -> Cow<'_, str> {
 pub struct InflectorBuilder {
     pairs: Vec<(String, String)>,
     third_person: Vec<(String, String)>,
+    past_tense: Vec<(String, String)>,
+    past_participle: Vec<(String, String)>,
     invariant: Vec<String>,
     lemmas: Vec<(String, PartOfSpeech, String)>,
     guess_unknown: bool,
@@ -535,6 +740,24 @@ impl InflectorBuilder {
     /// ```
     pub fn third_person_singular(mut self, verb: &str, form: &str) -> Self {
         self.third_person.push((verb.into(), form.into()));
+        self
+    }
+
+    /// Overrides the past tense of `verb` with `form`, like
+    /// [`third_person_singular`](Self::third_person_singular): the form is
+    /// kept unchanged, both words are stored lower-case, and the verb lemma
+    /// `(form, Verb, verb)` is registered. Two overrides for one verb fail
+    /// with [`OverrideError::DuplicatePastTense`].
+    pub fn past_tense(mut self, verb: &str, form: &str) -> Self {
+        self.past_tense.push((verb.into(), form.into()));
+        self
+    }
+
+    /// Overrides the past participle of `verb` with `form`, like
+    /// [`past_tense`](Self::past_tense). Two overrides for one verb fail with
+    /// [`OverrideError::DuplicatePastParticiple`].
+    pub fn past_participle(mut self, verb: &str, form: &str) -> Self {
+        self.past_participle.push((verb.into(), form.into()));
         self
     }
 
@@ -680,22 +903,47 @@ impl InflectorBuilder {
         if let Some(w) = adjacent_duplicate(third_person.iter().map(|p| &p.0)) {
             return Err(OverrideError::DuplicateThirdPerson(w.into()));
         }
-        for (verb, form) in &third_person {
-            if verb == form {
-                continue;
-            }
-            if third_person.binary_search_by(|(v, _)| v.cmp(form)).is_ok() {
-                return Err(OverrideError::Conflict(form.clone().into()));
-            }
-            if let Some((_, _, lemma)) = lemmas
-                .iter()
-                .find(|(f, p, _)| f == form && *p == PartOfSpeech::Verb)
-            {
-                if lemma != verb {
+        let mut past_tense = Vec::with_capacity(self.past_tense.len());
+        for (verb, form) in &self.past_tense {
+            past_tense.push((lower(verb)?, lower(form)?));
+        }
+        past_tense.sort();
+        if let Some(w) = adjacent_duplicate(past_tense.iter().map(|p| &p.0)) {
+            return Err(OverrideError::DuplicatePastTense(w.into()));
+        }
+        let mut past_participle = Vec::with_capacity(self.past_participle.len());
+        for (verb, form) in &self.past_participle {
+            past_participle.push((lower(verb)?, lower(form)?));
+        }
+        past_participle.sort();
+        if let Some(w) = adjacent_duplicate(past_participle.iter().map(|p| &p.0)) {
+            return Err(OverrideError::DuplicatePastParticiple(w.into()));
+        }
+        // A third person override whose form is its verb only keeps the word
+        // unchanged; a past one also states a reading ("upsert" as a past of
+        // "upsert"), so its form is registered as a lemma like any other.
+        for (slot, register_self) in [
+            (&third_person, false),
+            (&past_tense, true),
+            (&past_participle, true),
+        ] {
+            for (verb, form) in slot {
+                if verb == form && !register_self {
+                    continue;
+                }
+                if verb != form && slot.binary_search_by(|(v, _)| v.cmp(form)).is_ok() {
                     return Err(OverrideError::Conflict(form.clone().into()));
                 }
-            } else {
-                lemmas.push((form.clone(), PartOfSpeech::Verb, verb.clone()));
+                if let Some((_, _, lemma)) = lemmas
+                    .iter()
+                    .find(|(f, p, _)| f == form && *p == PartOfSpeech::Verb)
+                {
+                    if lemma != verb {
+                        return Err(OverrideError::Conflict(form.clone().into()));
+                    }
+                } else {
+                    lemmas.push((form.clone(), PartOfSpeech::Verb, verb.clone()));
+                }
             }
         }
         lemmas.sort();
@@ -703,6 +951,14 @@ impl InflectorBuilder {
             third_person.iter().map(|(_, f)| f.clone()).collect();
         third_person_forms.sort();
         third_person_forms.dedup();
+        let sorted_forms = |slot: &[(Box<str>, Box<str>)]| {
+            let mut forms: Vec<Box<str>> = slot.iter().map(|(_, f)| f.clone()).collect();
+            forms.sort();
+            forms.dedup();
+            forms
+        };
+        let past_tense_forms = sorted_forms(&past_tense);
+        let past_participle_forms = sorted_forms(&past_participle);
         let mut invariant = Vec::with_capacity(self.invariant.len());
         for w in &self.invariant {
             invariant.push(lower(w)?);
@@ -738,6 +994,10 @@ impl InflectorBuilder {
             by_plural,
             third_person,
             third_person_forms,
+            past_tense,
+            past_tense_forms,
+            past_participle,
+            past_participle_forms,
             invariant,
             lemmas,
             guess_unknown: self.guess_unknown,
@@ -780,6 +1040,10 @@ pub enum OverrideError {
     /// assert_eq!(error, moult::OverrideError::DuplicateThirdPerson("can".into()));
     /// ```
     DuplicateThirdPerson(String),
+    /// Two past tense overrides share this verb.
+    DuplicatePastTense(String),
+    /// Two past participle overrides share this verb.
+    DuplicatePastParticiple(String),
     /// The word has conflicting lemma overrides, or two roles: an invariant
     /// that is also in a pair, or a plural of one pair that is the singular of
     /// another, or a third person form that is another override's verb.
@@ -808,6 +1072,12 @@ impl fmt::Display for OverrideError {
             }
             OverrideError::DuplicateThirdPerson(w) => {
                 write!(f, "two third person overrides have the verb {w:?}")
+            }
+            OverrideError::DuplicatePastTense(w) => {
+                write!(f, "two past tense overrides have the verb {w:?}")
+            }
+            OverrideError::DuplicatePastParticiple(w) => {
+                write!(f, "two past participle overrides have the verb {w:?}")
             }
             OverrideError::Conflict(w) => {
                 write!(f, "override word {w:?} has conflicting roles")

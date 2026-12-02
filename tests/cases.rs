@@ -294,6 +294,132 @@ const PLURAL: &[(&str, &str)] = &[
     ("I", "I"),
 ];
 
+// Past tense, American spelling. WordNet's British doubling ("travelled") is
+// not produced; the policy chooses the past where WordNet lists several.
+const PAST_TENSE: &[(&str, &str)] = &[
+    // Regular -ed, -d and consonant + y.
+    ("mentor", "mentored"),
+    ("live", "lived"),
+    ("agree", "agreed"),
+    ("carry", "carried"),
+    ("play", "played"),
+    ("ski", "skied"),
+    ("chivy", "chivied"),
+    ("honey", "honeyed"),
+    ("flambe", "flambeed"),
+    ("focus", "focused"),
+    ("dream", "dreamed"),
+    ("learn", "learned"),
+    ("abide", "abided"),
+    // Doubling, from WordNet and policy: American -l stays single unless stressed.
+    ("stop", "stopped"),
+    ("swap", "swapped"),
+    ("blog", "blogged"),
+    ("vlog", "vlogged"),
+    ("photoshop", "photoshopped"),
+    ("untag", "untagged"),
+    ("cooccur", "cooccurred"),
+    ("kidnap", "kidnapped"),
+    ("gas", "gassed"),
+    ("gel", "gelled"),
+    ("compel", "compelled"),
+    ("control", "controlled"),
+    ("panic", "panicked"),
+    ("tarmac", "tarmacked"),
+    ("fit", "fitted"),
+    ("visit", "visited"),
+    ("target", "targeted"),
+    ("budget", "budgeted"),
+    // American spelling for verbs WordNet doubles.
+    ("benefit", "benefited"),
+    ("worship", "worshiped"),
+    ("combat", "combated"),
+    ("travel", "traveled"),
+    ("cancel", "canceled"),
+    ("label", "labeled"),
+    ("model", "modeled"),
+    ("signal", "signaled"),
+    ("fuel", "fueled"),
+    ("dial", "dialed"),
+    ("trammel", "trammeled"),
+    // Irregular verbs and the policy's choice of sense.
+    ("be", "was"),
+    ("take", "took"),
+    ("go", "went"),
+    ("hang", "hung"),
+    ("lie", "lay"),
+    ("get", "got"),
+    ("light", "lit"),
+    ("wind", "wound"),
+    ("ring", "rang"),
+    ("spit", "spat"),
+    ("tear", "tore"),
+    ("sink", "sank"),
+    ("shrink", "shrank"),
+    ("fly", "flew"),
+    ("slay", "slew"),
+    ("strive", "strove"),
+    ("shine", "shone"),
+    ("undergrow", "undergrew"),
+    // Unchanged: zero-change verbs, modals and the defective verb.
+    ("cut", "cut"),
+    ("bet", "bet"),
+    ("quit", "quit"),
+    ("wet", "wet"),
+    ("bid", "bid"),
+    ("can", "can"),
+    ("will", "will"),
+    ("beware", "beware"),
+    // Case is kept; all-caps verbs take upper-case suffixes.
+    ("LIVE", "LIVED"),
+    ("TAKE", "TOOK"),
+    ("Take", "Took"),
+    ("Mentor", "Mentored"),
+    ("BLOG", "BLOGGED"),
+];
+
+// Past participle: the same choices, with the participle slot's own forms.
+const PAST_PARTICIPLE: &[(&str, &str)] = &[
+    // Regular, doubling and American single spellings.
+    ("mentor", "mentored"),
+    ("prove", "proved"),
+    ("abide", "abided"),
+    ("blog", "blogged"),
+    ("travel", "traveled"),
+    ("control", "controlled"),
+    // Irregular participles, chosen where WordNet lists several.
+    ("take", "taken"),
+    ("go", "gone"),
+    ("be", "been"),
+    ("get", "gotten"),
+    ("hang", "hung"),
+    ("lie", "lain"),
+    ("show", "shown"),
+    ("sew", "sewn"),
+    ("swell", "swollen"),
+    ("wake", "woken"),
+    ("strike", "struck"),
+    ("ring", "rung"),
+    ("sink", "sunk"),
+    ("shrink", "shrunk"),
+    ("tread", "trodden"),
+    ("beget", "begotten"),
+    ("forbid", "forbidden"),
+    ("bear", "borne"),
+    ("beat", "beaten"),
+    ("fly", "flown"),
+    ("slay", "slain"),
+    ("undergrow", "undergrown"),
+    // Unchanged: zero-change verbs, modals and the defective verb.
+    ("cut", "cut"),
+    ("bid", "bid"),
+    ("can", "can"),
+    ("beware", "beware"),
+    // Case is kept.
+    ("TAKE", "TAKEN"),
+    ("Take", "Taken"),
+];
+
 fn check(cases: &[(&str, &str)], f: fn(&str) -> Cow<'_, str>) {
     let wrong: Vec<String> = cases
         .iter()
@@ -440,4 +566,14 @@ fn lemma_cases() {
     for &(input, pos, _) in LEMMA.iter().filter(|r| r.1 == Noun) {
         assert_eq!(moult::lemmatize(input, pos), moult::singularize(input));
     }
+}
+
+#[test]
+fn past_tense_cases() {
+    check(PAST_TENSE, moult::past_tense);
+}
+
+#[test]
+fn past_participle_cases() {
+    check(PAST_PARTICIPLE, moult::past_participle);
 }

@@ -45,6 +45,30 @@ pub(crate) fn third_person(lemma: &str, o_es: bool) -> String {
     regular_plural(lemma)
 }
 
+/// The regular past tense (and past participle) of `lemma`: `e` takes `d`
+/// (lived, agreed); consonant + `y` becomes `ied` (carried); otherwise `ed`,
+/// after doubling the final consonant when `double` is set (stopped), where a
+/// final `c` takes `k` instead (panicked).
+pub(crate) fn regular_past(lemma: &str, double: bool) -> String {
+    let mut out = String::from(lemma);
+    let mut tail = lemma.chars().rev();
+    match (tail.next(), tail.next()) {
+        (Some('e'), _) => out.push('d'),
+        (Some('y'), Some(c)) if !is_vowel(c) => {
+            out.pop();
+            out.push_str("ied");
+        }
+        (Some(last), _) => {
+            if double {
+                out.push(if last == 'c' { 'k' } else { last });
+            }
+            out.push_str("ed");
+        }
+        (None, _) => out.push_str("ed"),
+    }
+    out
+}
+
 /// Whether `form` is [`third_person`]`(lemma, o_es)`, without building it.
 #[allow(dead_code)] // the runtime uses it; the generator path-imports this file
 pub(crate) fn is_third_person(lemma: &str, o_es: bool, form: &str) -> bool {

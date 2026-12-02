@@ -31,3 +31,12 @@ Mirror of MOOSEDev Lesson records (the graph is canonical).
   Judge progress by the output growing past the banner: codex prints "Reading additional input
   from stdin..." as its first line even when stdin is closed, so that line alone is not a hang.
 - **Origin:** user correction, moult 0.2.0 review round 1 ("are they done, it's been hours").
+
+## When a canonical form depends on word sense, name every sense
+- **Pattern:** I justified PAST_CHOICE `abide → abided` with "abode is archaic" and left out
+  that abode belongs to a different sense (dwell, "abide in my abode") from abided
+  (tolerate, "abide by").
+- **Rule:** for any choice between verb forms, check whether the forms split by sense
+  (lie/lay, ring/rang, wind/wound, abide/abode). If they do, the comment names the sense each
+  form belongs to and which sense the canonical form serves, not just "archaic" or "rare".
+- **Origin:** user correction, moult 0.6.0 step 1 ("abode also has a slightly different meaning").

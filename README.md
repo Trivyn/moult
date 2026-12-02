@@ -1,12 +1,14 @@
 # moult
 
-**English noun inflection, verb third-person-singular forms, lemmatization and verb readings checked against a dictionary.**
+**English noun inflection, verb third-person-singular, past tense and past participle forms, lemmatization and verb readings checked against a dictionary.**
 
 ```rust
 assert_eq!(moult::singularize("waves"), "wave");
 assert_eq!(moult::singularize("analysis"), "analysis");
 assert_eq!(moult::pluralize("criterion"), "criteria");
 assert_eq!(moult::third_person_singular("live"), "lives");
+assert_eq!(moult::past_tense("take"), "took");
+assert_eq!(moult::past_participle("take"), "taken");
 assert_eq!(moult::lemmatize("made", moult::PartOfSpeech::Verb), "make");
 assert_eq!(moult::verb_readings("shown").first().unwrap().lemma, "show");
 ```
@@ -45,6 +47,9 @@ The resolution order is documented in the crate docs on
 Verbs follow the same rule: a lemma candidate is always a WordNet verb (or an
 override), and a verb reading is a candidate plus the forms a hand-written,
 generator-checked policy table gives the spelling, or the regular suffix shape.
+A past tense or past participle is formed only for a WordNet verb (or an
+override), from the policy tables or the regular rule, unless the `Inflector`
+opts in with `guess_unknown(true)`.
 Verb spellings that neither WordNet nor the suffix rules reach ("overate",
 "stricken") come from a small
 policy extension table, `VERB_EXTRA_FORMS`, in `src/policy.rs`. It is
@@ -71,7 +76,7 @@ assert_eq!(moult::singularize("ISBN"), "ISBN");
 Acronyms stay upper case. A noun rule suffix added to a whole all-caps word is
 lower case ("ISBNs", "BOXes"); an irregular plural follows the word
 ("CHILD" → "CHILDREN"). All-caps verbs take an upper-case suffix too
-("LIVE" → "LIVES", "DJ" → "DJS").
+("LIVE" → "LIVES" and "LIVED", "DJ" → "DJS").
 
 ## Overrides
 
@@ -101,8 +106,23 @@ assert_eq!(inflector.third_person_singular("Can"), "Cans");
 assert_eq!(inflector.lemmatize("cans", moult::PartOfSpeech::Verb), "can");
 ```
 
+`past_tense(verb, form)` and `past_participle(verb, form)` do the same for the
+two past slots. An override form given as input is unchanged, and the form
+reads back through `verb_readings` as that slot of the verb:
+
+```rust
+let inflector = moult::Inflector::builder()
+    .past_tense("dream", "dreamt")
+    .past_participle("dream", "dreamt")
+    .build()
+    .unwrap();
+assert_eq!(inflector.past_tense("dream"), "dreamt");
+assert_eq!(inflector.past_participle_phrase("dream on"), "dreamt on");
+```
+
 `build()` returns `Err(OverrideError)` for duplicate or conflicting overrides,
-including `DuplicateThirdPerson` for two overrides of the same verb. The
+including `DuplicateThirdPerson`, `DuplicatePastTense` and
+`DuplicatePastParticiple` for two overrides of the same verb in one slot. The
 result is immutable and `Send + Sync`. The free functions behave like an
 `Inflector` with no overrides.
 
@@ -113,7 +133,7 @@ rule reduces comes back unchanged from `singularize`. An acronym plural ("IDs",
 "SKUs", "OSes") is still reduced, since that rule is structural. `pluralize`
 and `is_noun` do not change with this option.
 
-To have `singularize` and `third_person_singular` guess, opt in:
+To have `singularize`, `third_person_singular`, `past_tense` and `past_participle` guess, opt in:
 
 ```rust
 let inflector = moult::Inflector::builder()
@@ -122,9 +142,11 @@ let inflector = moult::Inflector::builder()
     .unwrap();
 assert_eq!(inflector.singularize("microservices"), "microservice");
 assert_eq!(inflector.third_person_singular("upsert"), "upserts");
+assert_eq!(inflector.past_tense("dockerize"), "dockerized");
 // The free functions never guess.
 assert_eq!(moult::singularize("microservices"), "microservices");
 assert_eq!(moult::third_person_singular("upsert"), "upsert");
+assert_eq!(moult::past_tense("dockerize"), "dockerize");
 ```
 
 The noun guess takes a few conservative rules, and only when the shortened word is
@@ -139,6 +161,12 @@ lower-case ASCII letters with no verb lemma candidates. It refuses endings
 `s` (except `ss`), `ed` and `ing`; guessed `-o` words take plain `-s`.
 Known verbs have the same answer with or without this option.
 
+The past guess uses the same gate and the regular rule, but never doubles a
+consonant, and it refuses a word whose doubling it cannot know: one ending in
+`c` ("panic" takes `k`), or in a single vowel and a consonant other than `w`,
+`x` or `y` ("stop" doubles, "visit" does not). "upsert" gives "upserted";
+"dedup" stays unchanged.
+
 ## Known words
 
 `moult::is_noun` reports whether WordNet knows a word as a noun. It tells
@@ -152,7 +180,8 @@ assert!(!moult::is_noun("zorbit"));
 
 ## Phrases
 
-`singularize`, `pluralize` and `third_person_singular` read one word: input
+`singularize`, `pluralize`, `third_person_singular`, `past_tense` and
+`past_participle` read one word: input
 that contains whitespace is returned unchanged, and `is_noun` is `false` for it.
 For a noun phrase, use
 `singularize_phrase` and `pluralize_phrase`. They inflect the last word with
@@ -211,8 +240,61 @@ assert_eq!(moult::third_person_singular_phrase("  carry out\n"), "  carries out\
 
 It does not find a verb later in a phrase: choosing the verb when the phrase
 does not start with it is the caller's job. Words ending in punctuation stay
-unchanged. Past tense and past participles ("make" → "made") are not generated;
-they are only recognised (see [Verb readings](#verb-readings)).
+unchanged. For the past tense and past participle, see the next section.
+
+## Past tense and past participle
+
+`past_tense` and `past_participle` form the two past slots of a verb lemma
+(also `Inflector` methods). They check the input against WordNet's verbs and
+come back unchanged for an unknown verb unless `guess_unknown(true)` is set (see
+[Unknown words](#unknown-words)). Modals and "beware" are unchanged.
+
+```rust
+assert_eq!(moult::past_tense("take"), "took");
+assert_eq!(moult::past_participle("take"), "taken");
+assert_eq!(moult::past_tense("mentor"), "mentored");
+assert_eq!(moult::past_tense("carry"), "carried");
+assert_eq!(moult::past_tense("stop"), "stopped");
+assert_eq!(moult::past_tense("be"), "was");
+assert_eq!(moult::past_participle("be"), "been");
+assert_eq!(moult::past_tense("can"), "can");
+assert_eq!(moult::past_tense("LIVE"), "LIVED");
+```
+
+An irregular verb takes its forms from the policy tables; a curated choice
+settles verbs with two correct forms ("dive" → "dived", "hang" → "hung"). Any
+other WordNet verb takes the regular rule, and its participle equals its past.
+The final consonant doubles when a closed list says so or when WordNet lists the
+doubled form ("stop" → "stopped", "panic" → "panicked"), except after `l` and
+for a short list of other verbs WordNet doubles in the British way, where the
+spelling is American ("cancel" → "canceled", "travel" → "traveled", "benefit"
+→ "benefited"). The British spellings are never the answer, but the forms lists
+below include them, and `verb_readings` and `lemmatize` accept them
+("cancelled" is a past of "cancel").
+
+`past_tense_phrase` and `past_participle_phrase` inflect the FIRST
+whitespace-separated word and keep the rest byte for byte, like
+`third_person_singular_phrase`:
+
+```rust
+assert_eq!(moult::past_tense_phrase("take place in"), "took place in");
+assert_eq!(moult::past_participle_phrase("  carry out\n"), "  carried out\n");
+```
+
+`past_tense_forms` and `past_participle_forms` list every accepted form of a
+slot, the canonical one first, as an `InflectedForms` iterator (at most four
+items, each with the input's case). Every item of a lower-case WordNet verb
+reads back through `verb_readings` as that slot of the verb, except the
+unchanged input of a modal, of "beware" or of a verb ending in punctuation
+("o.d."); guessed forms of unknown words and forms of capitalised-only verbs do
+not read back. An override form given as input lists only itself. Input that is
+empty or contains whitespace gives no forms:
+
+```rust
+assert_eq!(moult::past_tense_forms("cancel").collect::<Vec<_>>(), ["canceled", "cancelled"]);
+assert_eq!(moult::past_participle_forms("take").collect::<Vec<_>>(), ["taken"]);
+assert!(moult::past_tense_forms("take place").is_empty());
+```
 
 ## Lemmatization
 
@@ -250,8 +332,8 @@ assert_eq!(found.len(), 3);
   part of speech. A noun override acts as a singular/plural pair, so it also
   changes `pluralize` for that lemma.
 - For the third person singular present ("make" → "makes"), use
-  `third_person_singular`. Past tense and past participles are not generated,
-  but `lemmatize` and `lemmas_for` recognise them, and
+  `third_person_singular`; for "made", use `past_tense` and `past_participle`.
+  `lemmatize` and `lemmas_for` recognise past forms, and
   [`verb_readings`](#verb-readings) says which form a spelling is.
 - For verbs, `lemmas_for` also reaches a few forms WordNet does not list
   ("overate" → "overeat", "stricken" → "strike") from a policy table.
@@ -290,28 +372,31 @@ Caveats:
   and also of the verb "hat", because the rules do not double consonants.
 - Person and number are not modelled: "was" and "were" are both past; "am" and
   "are" are both present.
-- Forms are recognised, not generated: there is no "make" → "made".
+- Readings recognise forms; [`past_tense`](#past-tense-and-past-participle)
+  generates them ("make" → "made"). Readings accept British spellings the
+  generators do not produce ("travelled").
 
 ## Cost
 
-Measured for 0.5.0 with `cargo xtask size` (macOS arm64, rustc 1.98.1; numbers
+Measured for 0.6.0 with `cargo xtask size` (macOS arm64, rustc 1.98.1; numbers
 vary by target and toolchain):
 
 | Measure | Value |
 |---|---|
 | Release binary size delta, `singularize` + `pluralize` linked, stripped | +0.61 MB |
 | Same, with `lemmatize` and `lemmas` also linked | +1.11 MB |
-| Same, with `third_person_singular` and `verb_readings` also linked | +1.16 MB |
-| Clean build time, `-p moult`, debug | 0.4 s |
-| Clean build time, `-p moult`, release | 0.6 s |
-| `.crate` size | 411 KB |
+| Same, with `third_person_singular` and `verb_readings` also linked | +1.14 MB |
+| Same, with `past_tense`, `past_participle` and their `_forms` also linked | +1.16 MB |
+| Clean build time, `-p moult`, debug | 0.5 s |
+| Clean build time, `-p moult`, release | 0.7 s |
+| `.crate` size | 424 KB |
 | Source size of `src/` | 1.2 MB |
 
 All tables are always compiled in, and the linker drops what a program does not
 call. A program using only the noun functions does not link the verb, adjective
 or adverb lemma tables: the noun-only cost is unchanged from 0.2.0.
-`third_person_singular` and `verb_readings` add about 0.05 MB on top of
-lemmatization.
+`third_person_singular` and `verb_readings` add about 0.04 MB on top of
+lemmatization, and the past functions another 0.02 MB.
 
 ## Data
 
@@ -329,6 +414,15 @@ itself) and `VERB_EXTRA_FORMS` (spellings neither WordNet nor the suffix rules
 reach, such as "overate") are hand-written policy in `src/policy.rs`, checked
 against the data by the generator. They are Apache-2.0
 code, not derived data, and nothing from them enters `src/data.rs`.
+
+The past tables are hand-written policy in the same file: `PAST_CHOICE` (the
+past and participle of a verb with more than one correct pair), `PAST_DOUBLE`
+(verbs whose final consonant doubles though WordNet lists no doubled form),
+`PAST_SINGLE` (verbs that stay single though WordNet lists a doubled form),
+`PAST_DEFECTIVE` (verbs with no past, "beware") and `PAST_VARIANTS` (extra
+accepted spellings listed by `_forms`). The generator checks them against the
+data, and they are not derived from the AGID database used by the dev-only
+differential.
 
 ## License
 
@@ -353,6 +447,7 @@ cargo xtask gen-data --check        # fail if the committed tables are stale
 cargo xtask-inflect [--guess] < words.txt  # singularize/pluralize each line, as TSV (needs moult; see below)
 cargo xtask-inflect --lemma < words.txt    # lemmatize each line, per part of speech (--lemma-candidates lists them)
 cargo xtask-inflect --verb-readings < words.txt  # verb readings of each line
+cargo xtask-inflect --past < words.txt           # past tense, participle and their forms, per line
 cargo xtask size                    # binary and build-time cost
 ```
 
@@ -383,8 +478,10 @@ uv run --with nltk==3.9.2 python -I tools/nltk-diff/diff.py --check  # fail if e
 ```
 
 The AGID differential in `tools/agid-diff/` compares moult's verb readings (past
-and past participle) with the Automatically Generated Inflection Database for
-every WordNet verb AGID covers. It uses only the Python 3 standard library
+and past participle) and, since 0.6.0, its generated past tense and past
+participle (`expected-past.tsv`) with the Automatically Generated Inflection
+Database for every WordNet verb AGID covers. `--check` fails if either
+comparison would change. It uses only the Python 3 standard library
 (`python3 -I tools/agid-diff/diff.py [--check]`); results are in
 `tools/agid-diff/DIFFERENCES.md`.
 

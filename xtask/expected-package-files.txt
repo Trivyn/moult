@@ -10,6 +10,7 @@ src/adverb_names.txt
 src/adverbs.txt
 src/case.rs
 src/data.rs
+src/inflected_forms.rs
 src/inflector.rs
 src/lemma.rs
 src/lib.rs
@@ -17,6 +18,7 @@ src/lookup.rs
 src/names.txt
 src/nouns.txt
 src/others.txt
+src/past.rs
 src/policy.rs
 src/pos.rs
 src/resolve.rs

@@ -34,6 +34,21 @@ const WITH_VERBS_MAIN: &str = r#"fn main() {
 }
 "#;
 
+const WITH_PAST_MAIN: &str = r#"fn main() {
+    let word = std::env::args().nth(1).unwrap_or_else(|| "cities".to_string());
+    println!("{}", moult::singularize(&word));
+    println!("{}", moult::pluralize(&word));
+    println!("{}", moult::lemmatize(&word, moult::PartOfSpeech::Verb));
+    println!("{}", moult::lemmas(&word).len());
+    println!("{}", moult::third_person_singular(&word));
+    println!("{}", moult::verb_readings(&word).len());
+    println!("{}", moult::past_tense(&word));
+    println!("{}", moult::past_participle(&word));
+    println!("{}", moult::past_tense_forms(&word).len());
+    println!("{}", moult::past_participle_forms(&word).len());
+}
+"#;
+
 const WITHOUT_MAIN: &str = r#"fn main() {
     let word = std::env::args().nth(1).unwrap_or_else(|| "cities".to_string());
     println!("{word}");
@@ -163,6 +178,14 @@ pub fn run() -> Result<(), String> {
         &bin_target,
     )?;
     let verb_delta = with_verbs as i64 - without as i64;
+    let with_past = probe_binary(
+        &probes,
+        "with-past",
+        WITH_PAST_MAIN,
+        Some(&root),
+        &bin_target,
+    )?;
+    let past_delta = with_past as i64 - without as i64;
 
     // 2. Clean compile times.
     let build_target = probes.join("build");
@@ -224,6 +247,14 @@ pub fn run() -> Result<(), String> {
     println!(
         "  verb delta      {verb_delta:>12} bytes  {:>7.2} MB  (the above + third_person_singular + verb_readings)",
         verb_delta as f64 / 1_000_000.0
+    );
+    println!(
+        "  with past       {with_past:>12} bytes  {:>7.2} MB",
+        mb(with_past)
+    );
+    println!(
+        "  past delta      {past_delta:>12} bytes  {:>7.2} MB  (the above + past_tense, past_participle and their _forms)",
+        past_delta as f64 / 1_000_000.0
     );
     println!();
     println!("compile time: clean `cargo build -p moult`");

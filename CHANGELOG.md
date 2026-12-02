@@ -6,6 +6,104 @@ All notable changes to this crate are recorded here. The format follows
 Every release entry has a `Host storage compatibility` subsection. It is also
 copied into the annotated release-tag notes.
 
+## [0.6.0] - 2026-12-02
+
+### Added
+
+- Past tense and past participle generation. `past_tense(verb)` and
+  `past_participle(verb)` form the two past slots of a verb, as free functions
+  and `Inflector` methods ("take" → "took", "taken"; "mentor" → "mentored";
+  "be" → "was", "been"; "can" unchanged). `past_tense_phrase` and
+  `past_participle_phrase` inflect the FIRST whitespace-separated word and keep
+  the rest byte for byte, like `third_person_singular_phrase`.
+  `past_tense_forms` and `past_participle_forms` return the new
+  `InflectedForms<'_>`: a fixed-capacity `ExactSizeIterator` of `Cow` strings,
+  the canonical form first, each keeping the input's case, empty for input that
+  is empty or contains whitespace ("cancel" → "canceled", "cancelled"; at most
+  three forms per slot, "chide"). Every item of a lower-case WordNet verb reads
+  back through `verb_readings` as that slot of the verb, except the unchanged
+  input of a modal, "beware" or a verb ending in punctuation ("o.d."); guessed
+  forms of unknown words and forms of capitalised-only verbs do not read back.
+- Resolution per slot, with the order documented in the crate docs: override;
+  not a word; modals and "beware"; a `PAST_CHOICE` row, else the lemma's single
+  `VERB_PARTS` / `VERB_EXTRA_FORMS` row; a known WordNet verb takes the regular
+  rule (`-d`, `-ied`, `-ed`) with the final consonant doubled when `PAST_DOUBLE`
+  lists it, or when WordNet lists the doubled form and the verb does not end in
+  `l` and is not in `PAST_SINGLE`; an unknown verb is unchanged unless
+  `guess_unknown(true)`, which applies the third person guess gate, never
+  doubles, and refuses a word whose doubling it cannot know. The spelling is
+  American ("canceled", "traveled"); `verb_readings` and lemmatization still
+  accept the British ones ("travelled", "cancelled"). All-caps verbs take an
+  upper-case suffix ("LIVE" → "LIVED").
+- Overrides: `InflectorBuilder::past_tense(verb, form)` and
+  `past_participle(verb, form)`, and `OverrideError::DuplicatePastTense` and
+  `DuplicatePastParticiple`. An override form given as input is unchanged, and
+  gives the form its `Past` or `PastParticiple` reading in `verb_readings`.
+- Policy tables in `src/policy.rs`: `PAST_CHOICE` (144 rows), `PAST_DOUBLE`
+  (96), `PAST_SINGLE` (9), `PAST_DEFECTIVE` (1) and `PAST_VARIANTS` (7), all
+  validated by `cargo xtask gen-data` and `cargo xtask report`. They are
+  hand-written Apache-2.0 policy; the generated tables are unchanged.
+- `cargo xtask-inflect --past`, which prints each word's past tense, past
+  participle and both forms lists. `tools/agid-diff/diff.py --check` now also
+  compares moult's generated past forms with AGID (`expected-past.tsv`): of 418
+  rows, 358 are missing from AGID, 21 differ by choice, 14 differ for another
+  reason (each with a per-row reason in `DIFFERENCES.md`) and 25 forms are not
+  attested.
+- `cargo xtask size` measures a fourth probe that also links `past_tense`,
+  `past_participle` and their `_forms`. The README's Cost section is
+  re-measured for 0.6.0 (macOS arm64, rustc 1.98.1): +1.16 MB with every
+  function linked, against +1.14 MB with the verb functions before it and +1.11
+  MB for lemmatization alone; the noun-only cost (+0.61 MB) is unchanged.
+  `.crate` 424 KB.
+
+Measured: over the 8,722 lower-case WordNet verbs that are not modals,
+"beware" or punctuation-ending, every past tense, past participle and
+`_forms` item reads back through `verb_readings` as its slot; 543 lemmas agree
+with WordNet's doubled rows; the most forms in one slot is 3 ("chide").
+
+### Changed
+
+- `verb_readings` and `lemmas_for(.., Verb)` (so `lemmatize` and `lemmas`) reach
+  four more spellings from new `VERB_EXTRA_FORMS` rows: "undergrew" reads as a
+  past of "undergrow", and "anticked", "tarmacked" and "zincked" read as a past
+  and past participle of "antic", "tarmac" and "zinc". Before, no verb lemma
+  candidate existed for them and `lemmatize` returned them unchanged. With
+  `guess_unknown(true)`, `third_person_singular("undergrew")` no longer guesses
+  "undergrews", because "undergrew" is now a known verb form; the other three
+  end in `ed` and were never guessed. No other lemma, singular, plural,
+  third-person or reading output changed.
+- A past tense or past participle override adds the matching reading for its
+  form to `verb_readings` of an `Inflector`.
+- The README, crate docs and `CLAUDE.md` describe the past functions, and no
+  longer say past forms are only recognised.
+
+### Host storage compatibility
+
+- Affected seam: `verb_readings`, `lemmas_for(.., Verb)`, `lemmas` and
+  `lemmatize(.., Verb)` for four spellings added to `VERB_EXTRA_FORMS`
+  ("undergrew", "anticked", "tarmacked", "zincked"), and `verb_readings` of an
+  `Inflector` with past tense or past participle overrides.
+- Old and new lexical behaviour: before, the four spellings had no verb lemma
+  and no reading, and `lemmatize` returned them unchanged ("undergrew" →
+  "undergrew", "zincked" → "zincked"); now they give "undergrow" (past),
+  "antic", "tarmac" and "zinc" (past and past participle). An `Inflector`
+  override form is now a reading of its verb in the overridden slot. Every
+  other word returns what 0.5.0 returned, and the new generation functions add
+  output without changing existing functions. With `guess_unknown(true)`,
+  `third_person_singular("undergrew")` is now unchanged instead of
+  "undergrews".
+- No table, column, serialized codec vocabulary, canonical lexical form of an
+  existing word or persisted-identifier shape changes. The generated data
+  (`src/data.rs`, `src/*.txt`) is unchanged, and so is `LICENSE-DATA`: no new
+  source data enters the crate (the policy lists are hand-written, and the AGID
+  database used by the dev-only differential is not shipped).
+- No host migration is required. A host that persisted verb readings or lemma
+  candidates for those four spellings, or that stored `lemmatize` output for
+  them, will see new readings and a different canonical lemma if it re-derives;
+  a host that persisted the guessed "undergrews" will see the input unchanged
+  on a re-run. Past forms a host stores from the new functions are new data.
+- The change is host-visible, not bundled-SQLite-only.
+
 ## [0.5.0] - 2026-11-27
 
 ### Added

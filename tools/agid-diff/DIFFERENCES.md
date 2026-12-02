@@ -1,13 +1,14 @@
 # AGID differential
 
-Dev-only, not shipped, not run in CI. It compares moult's verb readings with the
+Dev-only, not shipped, not run in CI. It compares moult's verb readings, and then
+its generated past tense and past participle (last section), with the
 past and past participle forms of the Automatically Generated Inflection
 Database (AGID 2016.01.19, Kevin Atkinson), for every lower-case WordNet verb lemma AGID
 covers. Run from the repository root (Python 3 standard library only):
 
 ```sh
-python3 -I tools/agid-diff/diff.py          # rewrite expected-verb.tsv and DIFFERENCES.md
-python3 -I tools/agid-diff/diff.py --check  # fail if either would change, or a judged row has no reason
+python3 -I tools/agid-diff/diff.py          # rewrite expected-verb.tsv, expected-past.tsv and DIFFERENCES.md
+python3 -I tools/agid-diff/diff.py --check  # fail if any would change, or a judged row has no reason
 ```
 
 The script reads `.cache/agid-2016.01.19.tar.gz` (git-ignored; downloaded from
@@ -24,7 +25,7 @@ tables do, which is the point: it shows what a policy change did.
 
 - Universe: the lower-case WordNet verb lemmas in `src/verbs.txt` that have an AGID
   `V` or `V?` entry (8271 lemmas).
-- Forms fed to moult (17936): every past and past participle AGID lists for those
+- Forms fed to moult (17937): every past and past participle AGID lists for those
   lemmas, every WordNet verb form of them (`VERB_FORMS` in `src/data.rs`),
   every form named by a `VERB_PARTS` or `VERB_EXTRA_FORMS` row in
   `src/policy.rs`, and one regular -ed probe (`+ed`, `+d` after `e`, `y` to
@@ -59,14 +60,14 @@ tables do, which is the point: it shows what a policy change did.
 
 ## Buckets
 
-Each disagreement lands in the first bucket that applies, in this order. Total: 481 rows.
+Each disagreement lands in the first bucket that applies, in this order. Total: 480 rows.
 
 | bucket | count | meaning |
 |---|---|---|
-| missing-past | 28 | AGID lists the form as a standard past of the lemma; moult does not read it so. |
+| missing-past | 26 | AGID lists the form as a standard past of the lemma; moult does not read it so. |
 | missing-participle | 9 | AGID lists the form as a standard past participle of the lemma; moult does not read it so. |
 | known-limitation | 15 | moult reads the lemma's undoubled -ed spelling as its past; AGID doubles the consonant. Readings are no more precise than lemmas_for, whose stem rules know nothing about doubling. |
-| extra-past | 20 | moult reads the form as a past of the lemma; AGID lists it for the lemma in neither slot. |
+| extra-past | 21 | moult reads the form as a past of the lemma; AGID lists it for the lemma in neither slot. |
 | extra-participle | 14 | moult reads the form as a past participle of the lemma; AGID lists it for the lemma in neither slot. |
 | agid-variant | 395 | moult and AGID agree on every standard entry; moult also accepts a slot where AGID lists the form only as a variant. |
 
@@ -74,15 +75,14 @@ Every row of a judged bucket (all but `known-limitation` and `agid-variant`)
 carries its reason from `REASONS` in `diff.py`; the run fails when a judged row
 has no reason or a reason has no row.
 
-### missing-past (28)
+### missing-past (26)
 
 AGID lists the form as a standard past of the lemma; moult does not read it so.
 
-Deliberate omissions: archaic `-t` spellings (lept, stript, tost), senses WordNet does not have (leaded, payed, relaid), nonstandard or rare forms (bursted, troubleshooted, refit), the modals could and would, and AGID line errors (babysit, undergrown). Three are a stem-rule limit: WordNet does not list anticked, tarmacked or zincked, and the rules have no `-cked` to `-c` step.
+Deliberate omissions: archaic `-t` spellings (lept, stript, tost), senses WordNet does not have (leaded, payed, relaid), nonstandard or rare forms (bursted, troubleshooted, refit), the modals could and would,, AGID line errors (babysit, undergrown) and zinced, a k-less spelling AGID ranks as a level-1 variant (the policy spells a final c with -cked).
 
 | form | lemma | moult | agid | why |
 |---|---|---|---|---|
-| anticked | antic | - | past+pastpart | regular -cked spelling that WordNet does not list and the stem rules do not reach (they have no -cked to -c rule); a lemmas_for limitation, not a policy gap |
 | babysit | babysit | - | past | AGID error: babysat is the past (see babysat) |
 | blent | blend | - | past+pastpart | archaic; the policy leaves it out |
 | bogied | bogey | - | past+pastpart | AGID's y-to-ied spelling of bogy; bogeyed is the dictionary form |
@@ -102,14 +102,13 @@ Deliberate omissions: archaic `-t` spellings (lept, stript, tost), senses WordNe
 | retrod | retread | - | past | retread (walk again) that sense is not a WordNet sense of the lemma, so the policy leaves the form out |
 | slitted | slit | - | past+pastpart | slit (narrow the eyes) that sense is not a WordNet sense of the lemma, so the policy leaves the form out; slit is its own past |
 | stript | strip | - | past+pastpart | archaic -t spelling; the policy leaves it out |
-| tarmacked | tarmac | - | past+pastpart | regular -cked spelling that WordNet does not list and the stem rules do not reach (they have no -cked to -c rule); a lemmas_for limitation, not a policy gap |
 | tost | toss | - | past+pastpart | archaic -t spelling; the policy leaves it out |
 | troubleshooted | troubleshoot | - | past+pastpart | nonstandard; troubleshot is the past |
 | undergrown | undergrow | pastpart | past+pastpart | AGID's three-group line puts its only form in both slots; undergrown is the participle |
 | up | up | - | past+pastpart | colloquial ("up and left"); WordNet's up (raise) is regular |
 | would | will | - | past+pastpart | modal: WordNet's will (bequeath) is a lexical verb, never read as would |
 | wrapt | wrap | - | past+pastpart | archaic -t spelling; the policy leaves it out |
-| zincked | zinc | - | past+pastpart | regular -cked spelling that WordNet does not list and the stem rules do not reach (they have no -cked to -c rule); a lemmas_for limitation, not a policy gap |
+| zinced | zinc | - | past+pastpart | AGID ranks the k-less spelling as a level-1 variant; the policy spells a final c with -cked (panicked, zincked) |
 
 ### missing-participle (9)
 
@@ -153,11 +152,11 @@ The probe spelling (`regular_ed`, no doubling) of a lemma AGID marks irregular w
 | uped | up | past+pastpart | - |
 | wraped | wrap | past+pastpart | - |
 
-### extra-past (20)
+### extra-past (21)
 
 moult reads the form as a past of the lemma; AGID lists it for the lemma in neither slot.
 
-Forms WordNet lists that AGID does not (archaic forms such as abought, gan, reft, uphove; spelling variants such as chevied, swopped, ski'd), which completeness requires the policy to classify; plus three policy judgments (knit, babysat, unwove).
+Forms WordNet lists that AGID does not (archaic forms such as abought, gan, reft, uphove; spelling variants such as chevied, swopped, ski'd), which completeness requires the policy to classify; plus four policy judgments (knit, babysat, unwove, undergrew).
 
 | form | lemma | moult | agid | why |
 |---|---|---|---|---|
@@ -179,6 +178,7 @@ Forms WordNet lists that AGID does not (archaic forms such as abought, gan, reft
 | swopped | swap | past+pastpart | - | WordNet lists it under this lemma as a spelling variant; AGID files the variant under its own headword |
 | trameled | trammel | past+pastpart | - | WordNet lists it under this lemma as a spelling variant; AGID files the variant under its own headword |
 | tramelled | trammel | past+pastpart | - | WordNet lists it under this lemma as a spelling variant; AGID files the variant under its own headword |
+| undergrew | undergrow | past | - | policy-added past of undergrow, as grew of grow; AGID's three-group line puts its only form (undergrown) in both slots |
 | unwove | unweave | past | - | policy-added past of unweave, as wove of weave; AGID lists the regular unweaved only |
 | uphove | upheave | past+pastpart | - | WordNet lists it (archaic); classified with its historical reading |
 
@@ -229,7 +229,7 @@ fed through the same comparison. Rows below are policy pairs that fall in a
 bucket other than `missing-*` (a missing row is a gap in the policy, not a
 dispute).
 
-40 row(s).
+41 row(s).
 
 | form | lemma | moult | agid | bucket |
 |---|---|---|---|---|
@@ -268,15 +268,164 @@ dispute).
 | slidden | slide | pastpart | - | extra-participle |
 | smit | smite | pastpart | pastpart(v) | agid-variant |
 | teared | tear | past+pastpart | past | extra-participle |
+| undergrew | undergrow | past | - | extra-past |
 | unlearnt | unlearn | past+pastpart | past(v)+pastpart(v) | agid-variant |
 | unweaved | unweave | past+pastpart | past | extra-participle |
 | unwove | unweave | past | - | extra-past |
 | uphove | upheave | past+pastpart | - | extra-past |
 | weaved | weave | past+pastpart | past | extra-participle |
 
+## Generation: past tense and past participle
+
+The second comparison checks what moult generates. For each of the 8271 lemmas above
+it takes `past_tense(lemma)` and `past_participle(lemma)` (`cargo xtask-inflect --past`) and
+compares each with the first standard entry of the same AGID slot (the first form with no
+`~`, `!`, `?` tag and a variant level of at most 1; same layouts as above, so `be` has past
+`was` and participle `been`, and `may`, `shall` and `methinks` have no participle slot).
+It also checks every `past_tense_forms` and `past_participle_forms` item: it must be an AGID
+form of its slot at any level, or a WordNet form of the lemma. `expected-past.tsv` has the
+columns `lemma`, `slot`, `moult`, `agid`, `bucket`, sorted; for a `form-not-attested` row
+`moult` is the unattested item and `agid` is `-`. A canonical form that equals AGID's
+first standard entry has no row.
+
+Total: 418 rows.
+
+| bucket | count | meaning | reason |
+|---|---|---|---|
+| agid-missing | 358 | AGID has no standard entry in the slot (only tagged or levelled variants, or no group for it), so there is nothing to compare. | Mostly lemmas whose AGID line is guessed (`?`) or levelled, so every entry is a variant; there is no standard entry to compare. |
+| us-single-l | 0 | moult spells the form with a single l (traveled); AGID's first standard entry doubles it (travelled). | American canonical spelling: -l is not doubled before -ed in an unstressed syllable. |
+| choice-differs | 21 | moult's canonical form is another entry of the same AGID slot (a variant, or a later standard one) for a lemma with a `PAST_CHOICE` row: a deliberate pick. | PAST_CHOICE picks the form deliberately (the sense, the American usage or the current standard); see the row's comment in src/policy.rs. |
+| other | 14 | Anything else: not explained by the buckets above. | per row below |
+| form-not-attested | 25 | A `*_forms` item that is neither an AGID form of its slot (at any level) nor a WordNet form of the lemma. | The same judged policy forms as the readings comparison above (see REASONS: knit, slayed, weaved, lied, unwove, undergrew ...), plus the `other` rows; the reason is the one given there. |
+
+### agid-missing (358)
+
+The first 40 of 358 rows; the rest are in `expected-past.tsv`.
+
+| lemma | slot | moult | agid |
+|---|---|---|---|
+| abrase | past | abrased | - |
+| abrase | pastpart | abrased | - |
+| aby | past | abought | - |
+| aby | pastpart | abought | - |
+| abye | past | abyed | - |
+| abye | pastpart | abyed | - |
+| acetylize | past | acetylized | - |
+| acetylize | pastpart | acetylized | - |
+| aggroup | past | aggrouped | - |
+| aggroup | pastpart | aggrouped | - |
+| anathemize | past | anathemized | - |
+| anathemize | pastpart | anathemized | - |
+| ancylose | past | ancylosed | - |
+| ancylose | pastpart | ancylosed | - |
+| animize | past | animized | - |
+| animize | pastpart | animized | - |
+| apotheose | past | apotheosed | - |
+| apotheose | pastpart | apotheosed | - |
+| arborise | past | arborised | - |
+| arborise | pastpart | arborised | - |
+| astrogate | past | astrogated | - |
+| astrogate | pastpart | astrogated | - |
+| avianise | past | avianised | - |
+| avianise | pastpart | avianised | - |
+| azure | past | azured | - |
+| azure | pastpart | azured | - |
+| bachelor | past | bachelored | - |
+| bachelor | pastpart | bachelored | - |
+| bebop | past | bebopped | - |
+| bebop | pastpart | bebopped | - |
+| bedaze | past | bedazed | - |
+| bedaze | pastpart | bedazed | - |
+| begild | past | begilded | - |
+| begild | pastpart | begilded | - |
+| bespeckle | past | bespeckled | - |
+| bespeckle | pastpart | bespeckled | - |
+| bespot | past | bespotted | - |
+| bespot | pastpart | bespotted | - |
+| birdnest | past | birdnested | - |
+| birdnest | pastpart | birdnested | - |
+
+### us-single-l (0)
+
+### choice-differs (21)
+
+| lemma | slot | moult | agid |
+|---|---|---|---|
+| abide | past | abided | abode |
+| abide | pastpart | abided | abode |
+| bid | pastpart | bid | bidden |
+| bide | past | bided | bode |
+| bide | pastpart | bided | bode |
+| countersink | past | countersank | countersunk |
+| floodlight | past | floodlit | floodlighted |
+| floodlight | pastpart | floodlit | floodlighted |
+| get | pastpart | gotten | got |
+| greenlight | past | greenlit | greenlighted |
+| greenlight | pastpart | greenlit | greenlighted |
+| lie | past | lay | lied |
+| light | past | lit | lighted |
+| light | pastpart | lit | lighted |
+| ring | past | rang | ringed |
+| spit | past | spat | spitted |
+| spit | pastpart | spat | spitted |
+| tear | past | tore | teared |
+| wake | pastpart | woken | waked |
+| wind | past | wound | winded |
+| wind | pastpart | wound | winded |
+
+### other (14)
+
+| lemma | slot | moult | agid | why |
+|---|---|---|---|---|
+| babysit | past | babysat | babysit | AGID lists the bare lemma as its past; babysat is the standard past. |
+| beware | past | beware | bewared | PAST_DEFECTIVE: beware is used only in the base form; moult leaves it unchanged rather than print bewared. |
+| beware | pastpart | beware | bewared | PAST_DEFECTIVE: beware is used only in the base form; moult leaves it unchanged rather than print bewared. |
+| can | past | can | could | MODALS are returned unchanged, as by third_person_singular; could is a modal of its own, not generated as the past of the lexical verb can (preserve in tins). |
+| can | pastpart | can | could | MODALS are returned unchanged, as by third_person_singular; could is a modal of its own, not generated as the past of the lexical verb can (preserve in tins). |
+| cooccur | past | cooccurred | cooccured | AGID misses the doubling of stressed final -r (cooccured); moult doubles as in occurred (PAST_DOUBLE). |
+| cooccur | pastpart | cooccurred | cooccured | AGID misses the doubling of stressed final -r (cooccured); moult doubles as in occurred (PAST_DOUBLE). |
+| relay | past | relayed | relaid | AGID's relaid is the lay-again sense, which WordNet does not have; WordNet's senses (pass on, broadcast) take relayed. |
+| relay | pastpart | relayed | relaid | AGID's relaid is the lay-again sense, which WordNet does not have; WordNet's senses (pass on, broadcast) take relayed. |
+| retread | pastpart | retreaded | retrodden | AGID's retrodden is the walk-again sense; WordNet's retread is to put a new tread on a tyre, which takes retreaded. |
+| undergrow | past | undergrew | undergrown | AGID's three-group line repeats undergrown in the past slot; moult adds undergrew (VERB_EXTRA_FORMS) by analogy with grew. |
+| unweave | past | unwove | unweaved | PAST_CHOICE picks unwove to match weave/wove; WordNet lists unwove, AGID does not. |
+| will | past | will | willed | MODALS are returned unchanged, as by third_person_singular; AGID's willed belongs to the lexical will (bequeath, intend), which moult does not separate from the modal. |
+| will | pastpart | will | willed | MODALS are returned unchanged, as by third_person_singular; AGID's willed belongs to the lexical will (bequeath, intend), which moult does not separate from the modal. |
+
+### form-not-attested (25)
+
+| lemma | slot | moult | agid |
+|---|---|---|---|
+| babysit | past | babysat | - |
+| beware | past | beware | - |
+| beware | pastpart | beware | - |
+| can | past | can | - |
+| can | pastpart | can | - |
+| cooccur | past | cooccurred | - |
+| cooccur | pastpart | cooccurred | - |
+| finedraw | pastpart | finedrawed | - |
+| fly | pastpart | flied | - |
+| inweave | pastpart | inweaved | - |
+| knit | past | knit | - |
+| knit | pastpart | knit | - |
+| lie | pastpart | lied | - |
+| retread | pastpart | retreaded | - |
+| ring | pastpart | ringed | - |
+| shew | pastpart | shewed | - |
+| slay | past | slayed | - |
+| slay | pastpart | slayed | - |
+| tear | pastpart | teared | - |
+| undergrow | past | undergrew | - |
+| unweave | past | unwove | - |
+| unweave | pastpart | unweaved | - |
+| weave | pastpart | weaved | - |
+| will | past | will | - |
+| will | pastpart | will | - |
+
+
 ## AGID copyright and permission notice
 
-`expected-verb.tsv` quotes AGID-derived classifications, so AGID's notice from its
+`expected-verb.tsv` and `expected-past.tsv` quote AGID-derived classifications, so AGID's notice from its
 README is reproduced verbatim.
 
 ```
