@@ -2808,6 +2808,7 @@ audibleness
 audience
 audile
 audio
+audiobook
 audiocassette
 audiogram
 audiology
@@ -3676,6 +3677,7 @@ beaner
 beanfeast
 beanie
 beano
+beanpole
 beanstalk
 beany
 bear
@@ -4567,6 +4569,7 @@ boatswain
 boatwoman
 boatyard
 bob
+boba
 bobber
 bobbin
 bobble
@@ -6254,6 +6257,7 @@ carnation
 carnauba
 carnelian
 carnival
+carnivoran
 carnivore
 carnivorousness
 carnosaur
@@ -6953,11 +6957,13 @@ chastisement
 chastity
 chasuble
 chat
+chatbot
 chateau
 chatelaine
 chatroom
 chattel
 chatter
+chatterbot
 chatterbox
 chatterer
 chattering
@@ -12502,6 +12508,7 @@ dystrophy
 dysuria
 dziggetai
 e
+e-book
 e-commerce
 e-consulting
 e-mail
@@ -12580,6 +12587,7 @@ ebbtide
 eblis
 ebonite
 ebony
+ebook
 ebullience
 ebullition
 eburnation
@@ -32688,6 +32696,7 @@ realtor
 realty
 ream
 reamer
+reanimation
 reaper
 reappearance
 reapportionment
@@ -33757,6 +33766,7 @@ rivulet
 rivulus
 riyal
 riyal-omani
+rizz
 roach
 road
 roadbed
@@ -41524,7 +41534,6 @@ trophy
 tropic
 tropicbird
 tropism
-troponomy
 troponym
 troponymy
 tropopause

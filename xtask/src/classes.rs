@@ -1373,12 +1373,20 @@ fn validate(wn: &Wordnet, pol: &Policy, an: &Analysis) -> Vec<String> {
         if !wn.verb.lemmas.contains(*verb) || verb.to_lowercase() != *verb {
             out.push(format!("{name}: not a lower-case WordNet verb lemma"));
         }
-        if !wn
-            .verb
-            .forms
-            .contains(&(form.to_string(), verb.to_string()))
+        // A spelling WordNet lacks is allowed only when VERB_EXTRA_FORMS
+        // lists the same pair as a third person singular ("logs-in").
+        let extra = pol.verb_extra_forms.iter().any(|&(f, l, forms)| {
+            f == *form && l == *verb && forms == VerbForms::THIRD_PERSON_SINGULAR
+        });
+        if !extra
+            && !wn
+                .verb
+                .forms
+                .contains(&(form.to_string(), verb.to_string()))
         {
-            out.push(format!("{name}: not a WordNet verb form"));
+            out.push(format!(
+                "{name}: neither a WordNet verb form nor a third person VERB_EXTRA_FORMS row"
+            ));
         }
     }
     for w in pol
@@ -2469,10 +2477,26 @@ mod tests {
         assert!(p
             .iter()
             .any(|x| x.contains("THIRD_PERSON (\"be\", \"iss\")")
-                && x.contains("not a WordNet verb form")));
+                && x.contains("neither a WordNet verb form")));
         assert!(p.iter().any(
             |x| x.contains("THIRD_PERSON_EXCLUDED (\"weres\", \"be\")") && x.contains("stale")
         ));
+        // A spelling WordNet lacks is accepted when VERB_EXTRA_FORMS lists
+        // the pair as a third person singular, and only then.
+        let refused = |extra: &'static [(&'static str, &'static str, VerbForms)]| {
+            let listed = Policy {
+                third_person: &[("be", "iss")],
+                verb_extra_forms: extra,
+                ..pol
+            };
+            problems(&wn, &listed).iter().any(|x| {
+                x.contains("THIRD_PERSON (\"be\", \"iss\")")
+                    && x.contains("neither a WordNet verb form")
+            })
+        };
+        assert!(!refused(&[("iss", "be", VerbForms::THIRD_PERSON_SINGULAR)]));
+        assert!(refused(&[("iss", "be", VerbForms::PAST)]));
+        assert!(refused(&[("iss", "gas", VerbForms::THIRD_PERSON_SINGULAR)]));
     }
 
     fn parts_wordnet() -> Wordnet {

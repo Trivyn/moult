@@ -7,6 +7,7 @@ use crate::classes::{Analysis, Entry, LemmaEntry};
 use crate::manifest::Manifest;
 use crate::policy;
 use crate::pos::LEMMA_CAPACITY;
+use crate::senses;
 use crate::wordnet::{Wordnet, LEMMA_POS};
 
 const SAMPLE: usize = 30;
@@ -57,6 +58,27 @@ pub fn render(manifest: &Manifest, wn: &Wordnet, an: &Analysis) -> String {
             t.forms_total,
             t.multi_word
         );
+    }
+
+    let _ = writeln!(w, "\n== senses ==");
+    match senses::build(wn) {
+        Ok(t) => {
+            let s = &t.stats;
+            let _ = writeln!(w, "entries with a sense:   {}", s.entries);
+            let _ = writeln!(w, "SENSE_INDEX keys:       {}", s.keys);
+            let _ = writeln!(w, "  multi-word:           {}", s.multiword_keys);
+            let _ = writeln!(w, "  written 2+ ways:      {}", s.multi_form_keys);
+            let _ = writeln!(w, "SYNSETS, GLOSSES:       {}", s.synsets);
+            let _ = writeln!(w, "  2+ definitions:       {}", s.multi_definition);
+            let _ = writeln!(
+                w,
+                "longest index line:     {} bytes ({:?})",
+                s.longest_line.0, s.longest_line.1
+            );
+        }
+        Err(e) => {
+            let _ = writeln!(w, "refused: {e}");
+        }
     }
 
     let unclassified = |v: &[Entry]| v.iter().filter(|e| !e.classified).count();

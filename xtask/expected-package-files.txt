@@ -10,6 +10,7 @@ src/adverb_names.txt
 src/adverbs.txt
 src/case.rs
 src/data.rs
+src/glosses.txt
 src/inflected_forms.rs
 src/inflector.rs
 src/lemma.rs
@@ -23,6 +24,9 @@ src/policy.rs
 src/pos.rs
 src/resolve.rs
 src/rules.rs
+src/sense.rs
+src/sense_index.txt
+src/synsets.txt
 src/table_tests.rs
 src/verb.rs
 src/verb_form.rs
@@ -35,4 +39,5 @@ tests/lemma.rs
 tests/overrides.rs
 tests/phrase.rs
 tests/robustness.rs
+tests/senses.rs
 tests/verb_readings.rs

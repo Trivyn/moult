@@ -254,6 +254,7 @@ aleatorier	a	aleatory	aleatorier	extra-rule
 aleatoriest	a	aleatory	aleatoriest	extra-rule
 alimentarier	a	alimentary	alimentarier	extra-rule
 alimentariest	a	alimentary	alimentariest	extra-rule
+alit	v	alight	alit	extra-form
 all-arounder	a	all-around	all-arounder	nltk-exception
 alleviatorier	a	alleviatory	alleviatorier	extra-rule
 alleviatoriest	a	alleviatory	alleviatoriest	extra-rule
@@ -386,10 +387,15 @@ beamiest	a	beamy	beamiest	extra-rule
 beater	a	beat	beater	nltk-exception
 beggarlier	a	beggarly	beggarlier	extra-rule
 beggarliest	a	beggarly	beggarliest	extra-rule
+bendier	a	bendy	bendier	data-version
+bendiest	a	bendy	bendiest	data-version
+bendyer	a	bendy	bendyer	data-version
+bendyest	a	bendy	bendyest	data-version
 benedictorier	a	benedictory	benedictorier	extra-rule
 benedictoriest	a	benedictory	benedictoriest	extra-rule
 beneficiarier	a	beneficiary	beneficiarier	extra-rule
 beneficiariest	a	beneficiary	beneficiariest	extra-rule
+bereft	v	bereave	bereft	extra-form
 besotted	v	besot	besotted	extra-rule
 besotting	v	besot	besotting	extra-rule
 best	a	good	best	curated
@@ -844,6 +850,7 @@ cushier	a	cushy	cushier	extra-rule
 cushiest	a	cushy	cushiest	extra-rule
 cushionier	a	cushiony	cushionier	extra-rule
 cushioniest	a	cushiony	cushioniest	extra-rule
+custom-made	v	custom-make	custom-made	extra-form
 customarier	a	customary	customarier	extra-rule
 customariest	a	customary	customariest	extra-rule
 customer	a	custom	customer	nltk-exception
@@ -908,6 +915,10 @@ derogatorier	a	derogatory	derogatorier	extra-rule
 derogatoriest	a	derogatory	derogatoriest	extra-rule
 derper	a	derp	derper	data-version
 derpest	a	derp	derpest	data-version
+derpier	a	derpy	derpier	data-version
+derpiest	a	derpy	derpiest	data-version
+derpyer	a	derpy	derpyer	data-version
+derpyest	a	derpy	derpyest	data-version
 dest	a	dest	d	min-stem
 desultorier	a	desultory	desultorier	extra-rule
 desultoriest	a	desultory	desultoriest	extra-rule
@@ -938,6 +949,7 @@ discriminatorier	a	discriminatory	discriminatorier	extra-rule
 discriminatoriest	a	discriminatory	discriminatoriest	extra-rule
 disorderlier	a	disorderly	disorderlier	extra-rule
 disorderliest	a	disorderly	disorderliest	extra-rule
+disproven	v	disprove	disproven	extra-form
 dissatisfactorier	a	dissatisfactory	dissatisfactorier	extra-rule
 dissatisfactoriest	a	dissatisfactory	dissatisfactoriest	extra-rule
 distendeder	a	distended	distendeder	data-version
@@ -1171,6 +1183,7 @@ flappier	a	flappy	flappier	data-version
 flappiest	a	flappy	flappiest	data-version
 flappyer	a	flappy	flappyer	data-version
 flappyest	a	flappy	flappyest	data-version
+flash-frozen	v	flash-freeze	flash-frozen	extra-form
 flasher	a	flash	flasher	nltk-exception
 flatfooteder	a	flatfooted	flatfooteder	data-version
 flatfootedest	a	flatfooted	flatfootedest	data-version
@@ -1241,8 +1254,12 @@ fuglier	a	fugly	fuglier	extra-rule
 fugliest	a	fugly	fugliest	extra-rule
 fulfilled	v	fulfill	fulfil	curated
 fulfilling	v	fulfill	fulfil	curated
+funer	a	fun	funer	data-version
 funerarier	a	funerary	funerarier	extra-rule
 funerariest	a	funerary	funerariest	extra-rule
+funest	a	fun	funest	data-version
+funner	a	fun	funner	data-version
+funnest	a	fun	funnest	data-version
 future-dayer	a	future-day	future-dayer	data-version
 future-dayest	a	future-day	future-dayest	data-version
 gabbed	v	gab	gabbed	extra-rule
@@ -1356,6 +1373,11 @@ half-yearliest	a	half-yearly	half-yearliest	extra-rule
 hallucinatorier	a	hallucinatory	hallucinatorier	extra-rule
 hallucinatoriest	a	hallucinatory	hallucinatoriest	extra-rule
 halter	a	halt	halter	nltk-exception
+handwritten	v	handwrite	handwritten	extra-form
+hangrier	a	hangry	hangrier	data-version
+hangriest	a	hangry	hangriest	data-version
+hangryer	a	hangry	hangryer	data-version
+hangryest	a	hangry	hangryest	data-version
 happed	v	hap	happed	extra-rule
 happing	v	hap	happing	extra-rule
 happy-go-luckier	a	happy-go-lucky	happy-go-luckier	extra-rule
@@ -1414,6 +1436,8 @@ hortatorier	a	hortatory	hortatorier	extra-rule
 hortatoriest	a	hortatory	hortatoriest	extra-rule
 hourlier	a	hourly	hourlier	extra-rule
 hourliest	a	hourly	hourliest	extra-rule
+housebroke	v	housebreak	housebroke	extra-form
+housebroken	v	housebreak	housebroken	extra-form
 housewifelier	a	housewifely	housewifelier	extra-rule
 housewifeliest	a	housewifely	housewifeliest	extra-rule
 huffier	a	huffy	huffier	extra-rule
@@ -1779,6 +1803,11 @@ modelledest	a	modelled	modelledest	data-version
 modeller	a	model	modeller	extra-rule
 moderner	a	moderne	modern	order
 modernest	a	moderne	modern	order
+moged	v	mog	moged	data-version
+mogged	v	mog	mogged	data-version
+mogging	v	mog	mogging	data-version
+moging	v	mog	moging	data-version
+mogs	v	mog	mogs	data-version
 momentarier	a	momentary	momentarier	extra-rule
 momentariest	a	momentary	momentariest	extra-rule
 monetarier	a	monetary	monetarier	extra-rule
@@ -1943,6 +1972,8 @@ overbusiest	a	overbusy	overbusiest	extra-rule
 overclocked	v	overclock	overclocked	data-version
 overclocking	v	overclock	overclocking	data-version
 overclocks	v	overclock	overclocks	data-version
+overeaten	v	overeat	overeaten	extra-form
+overfed	v	overfeed	overfed	extra-form
 overflied	v	overfly	overflied	extra-rule
 overgreedier	a	overgreedy	overgreedier	extra-rule
 overgreediest	a	overgreedy	overgreediest	extra-rule
@@ -1953,6 +1984,7 @@ oversupplied	v	oversupply	oversupplied	extra-rule
 overthinked	v	overthink	overthinked	data-version
 overthinking	v	overthink	overthinking	data-version
 overthinks	v	overthink	overthinks	data-version
+overthought	v	overthink	overthought	data-version
 overwearied	v	overweary	overwearied	extra-rule
 owner	a	own	owner	nltk-exception
 oxalicer	a	oxalic	oxalicer	data-version
@@ -2057,6 +2089,9 @@ pipes	v	pipe	pip	order
 piping	v	pipe	pip	order
 piscatorier	a	piscatory	piscatorier	extra-rule
 piscatoriest	a	piscatory	piscatoriest	extra-rule
+pished	v	pish	pished	data-version
+pishes	v	pish	pishes	data-version
+pishing	v	pish	pishing	data-version
 pituitarier	a	pituitary	pituitarier	extra-rule
 pituitariest	a	pituitary	pituitariest	extra-rule
 placatorier	a	placatory	placatorier	extra-rule
@@ -2083,6 +2118,9 @@ poleaxed	v	poleaxe	poleax	order
 poleaxes	v	poleaxe	poleax	order
 poleaxing	v	poleaxe	poleax	order
 polyglotter	a	polyglot	polyglotter	extra-rule
+poohed	v	pooh	poohed	data-version
+poohing	v	pooh	poohing	data-version
+poohs	v	pooh	poohs	data-version
 poorlier	a	poorly	poorlier	extra-rule
 poorliest	a	poorly	poorliest	extra-rule
 popper	a	pop	popper	extra-rule
@@ -2158,6 +2196,9 @@ provisionarier	a	provisionary	provisionarier	extra-rule
 provisionariest	a	provisionary	provisionariest	extra-rule
 provisorier	a	provisory	provisorier	extra-rule
 provisoriest	a	provisory	provisoriest	extra-rule
+pshawed	v	pshaw	pshawed	data-version
+pshawing	v	pshaw	pshawing	data-version
+pshaws	v	pshaw	pshaws	data-version
 puffer	a	puff	puffer	nltk-exception
 pulmonarier	a	pulmonary	pulmonarier	extra-rule
 pulmonariest	a	pulmonary	pulmonariest	extra-rule
@@ -2216,6 +2257,9 @@ reactionarier	a	reactionary	reactionarier	extra-rule
 reactionariest	a	reactionary	reactionariest	extra-rule
 readied	v	ready	readied	extra-rule
 rearrest	a	rear	rearrest	extra-rule
+rebeler	a	rebel	rebeler	data-version
+rebelest	a	rebel	rebelest	data-version
+rebeller	a	rebel	rebeller	data-version
 reburied	v	rebury	reburied	extra-rule
 recessionarier	a	recessionary	recessionarier	extra-rule
 recessionariest	a	recessionary	recessionariest	extra-rule
@@ -2300,6 +2344,9 @@ rippeder	a	ripped	rippeder	data-version
 rippedest	a	ripped	rippedest	data-version
 rivaler	a	rival	rivaler	data-version
 rivalest	a	rival	rivalest	data-version
+rizzed	v	rizz	rizzed	data-version
+rizzes	v	rizz	rizzes	data-version
+rizzing	v	rizz	rizzing	data-version
 roaster	a	roast	roaster	nltk-exception
 robed	v	robe	rob	order
 robes	v	robe	rob	order
@@ -2485,6 +2532,7 @@ shoalier	a	shoaly	shoalier	extra-rule
 shoaliest	a	shoaly	shoaliest	extra-rule
 shodder	a	shod	shodder	extra-rule
 shoddest	a	shod	shoddest	extra-rule
+shorn	v	shear	shorn	extra-form
 shotter	a	shot	shotter	extra-rule
 shottest	a	shot	shottest	extra-rule
 showerier	a	showery	showerier	extra-rule
@@ -2743,6 +2791,7 @@ street-smartest	a	street-smart	street-smartest	data-version
 strepper	a	strep	strepper	extra-rule
 streppest	a	strep	streppest	extra-rule
 stretcher	a	stretch	stretcher	nltk-exception
+stricken	v	strike	stricken	extra-form
 striped	v	stripe	strip	order
 stripes	v	stripe	strip	order
 striping	v	stripe	strip	order
@@ -2772,6 +2821,7 @@ summerier	a	summery	summerier	extra-rule
 summeriest	a	summery	summeriest	extra-rule
 sumptuarier	a	sumptuary	sumptuarier	extra-rule
 sumptuariest	a	sumptuary	sumptuariest	extra-rule
+sunburnt	v	sunburn	sunburnt	extra-form
 sundrier	a	sundry	sundrier	extra-rule
 sundriest	a	sundry	sundriest	extra-rule
 suntanned	v	suntan	suntanned	extra-rule
@@ -2816,6 +2866,7 @@ syrupier	a	syrupy	syrupier	extra-rule
 syrupiest	a	syrupy	syrupiest	extra-rule
 tabbier	a	tabby	tabbier	extra-rule
 tabbiest	a	tabby	tabbiest	extra-rule
+tailor-made	v	tailor-make	tailor-made	extra-form
 talmbouted	v	talmbout	talmbouted	data-version
 talmbouting	v	talmbout	talmbouting	data-version
 talmbouts	v	talmbout	talmbouts	data-version
@@ -3008,6 +3059,7 @@ undecideableer	a	undecideable	undecideableer	data-version
 undecideableest	a	undecideable	undecideableest	data-version
 undecideabler	a	undecideable	undecideabler	data-version
 undecideablest	a	undecideable	undecideablest	data-version
+undergrown	v	undergrow	undergrown	extra-form
 underruned	v	underrun	underruned	data-version
 underruning	v	underrun	underruning	data-version
 underrunning	v	underrun	underrunning	data-version
@@ -3035,6 +3087,7 @@ unitariest	a	unitary	unitariest	extra-rule
 unkindlier	a	unkindly	unkindlier	extra-rule
 unkindliest	a	unkindly	unkindliest	extra-rule
 unknotted	v	unknot	unknotted	extra-rule
+unladen	v	unlade	unladen	extra-form
 unlikelier	a	unlikely	unlikelier	extra-rule
 unlikeliest	a	unlikely	unlikeliest	extra-rule
 unliterarier	a	unliterary	unliterarier	extra-rule
@@ -3083,6 +3136,7 @@ unseeed	v	unsee	unseeed	data-version
 unseeing	v	unsee	unseeing	data-version
 unseemlier	a	unseemly	unseemlier	extra-rule
 unseemliest	a	unseemly	unseemliest	extra-rule
+unseen	v	unsee	unseen	data-version
 unsees	v	unsee	unsees	data-version
 unseing	v	unsee	unseing	data-version
 unsexier	a	unsexy	unsexier	extra-rule
@@ -3120,6 +3174,7 @@ unworldlier	a	unworldly	unworldlier	extra-rule
 unworldliest	a	unworldly	unworldliest	extra-rule
 unworthier	a	unworthy	unworthier	extra-rule
 unworthiest	a	unworthy	unworthiest	extra-rule
+unwoven	v	unweave	unwoven	extra-form
 upcountrier	a	upcountry	upcountrier	extra-rule
 upcountriest	a	upcountry	upcountriest	extra-rule
 upcycled	v	upcycle	upcycled	data-version
@@ -3265,6 +3320,10 @@ wizardlier	a	wizardly	wizardlier	extra-rule
 wizardliest	a	wizardly	wizardliest	extra-rule
 wobblier	a	wobbly	wobblier	extra-rule
 wobbliest	a	wobbly	wobbliest	extra-rule
+wokeer	a	woke	wokeer	data-version
+wokeest	a	woke	wokeest	data-version
+woker	a	woke	woker	data-version
+wokest	a	woke	wokest	data-version
 womanlier	a	womanly	womanlier	extra-rule
 womanliest	a	womanly	womanliest	extra-rule
 wonner	a	won	wonner	extra-rule

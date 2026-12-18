@@ -35,6 +35,10 @@
 //! "unchanged because nothing does". An [`Inflector`] adds caller-supplied
 //! overrides in front of everything below.
 //!
+//! The cargo feature `senses`, which is off by default, adds a lookup of the
+//! WordNet senses of a lemma, each with its gloss and its synonyms (see
+//! [Senses](#senses)).
+//!
 //! # Singularize
 //!
 //! A word resolves in this order; the first step that answers wins. Lookup
@@ -152,7 +156,11 @@
 //! 2. **Modals**, unchanged: can, could, may, might, must, ought, shall,
 //!    should, will and would. Need and dare are ordinary verbs here.
 //! 3. **Listed forms**: be → is, degas → degasses, gas → gasses, have → has,
-//!    nonplus → nonplusses, quiz → quizzes and whiz → whizzes.
+//!    nonplus → nonplusses, quiz → quizzes and whiz → whizzes. The hyphenated
+//!    verbs that end in a particle inflect their first element, as their
+//!    spaced spellings do in a phrase: log-in → logs-in, matt-up → matts-up
+//!    and white-out → whites-out (and, in the past, "logged-in", "matted-up",
+//!    "whited-out").
 //! 4. **Known verb**: a WordNet verb or capitalised-only verb takes the suffix
 //!    rules. Consonant + `y` becomes `-ies` ("carry" → "carries"); `s`, `x`,
 //!    `z`, `ch` or `sh` takes `-es`; consonant + `o` takes `-es` only in a
@@ -450,6 +458,104 @@
 //! the matching [`Past`](VerbForm::Past) or
 //! [`PastParticiple`](VerbForm::PastParticiple) reading of its verb.
 //!
+//! # Senses
+//!
+//! The sense lookup is behind the cargo feature `senses`, which is off by
+//! default. A build without the feature has none of the items of this
+//! section.
+//!
+//! A [`Sense`] is one WordNet synset: a set of lemmas that share one meaning.
+//! It has an id (a [`SynsetId`], written "oewn-06541210-n"), a
+//! [`PartOfSpeech`], a gloss ("a commercial document used to request someone
+//! to supply something …") and its member lemmas ("order", "purchase order").
+//! The members are the synonyms of one another in that sense. A word with
+//! several meanings has one sense for each: "order" has 15 as a noun, among
+//! them the command, the sequence and the purchase order, and each has its
+//! own members.
+//!
+//! [`senses`] lists every sense of a lemma, and [`senses_for`] those of one
+//! part of speech. The whole input is matched against WordNet's lemmas,
+//! case-insensitively. A lemma may be several words ("purchase order"), so
+//! these functions take input that contains spaces, unlike the rest of the
+//! crate. The input is never trimmed, split, inflected or lemmatized, and
+//! nothing is guessed: "orders", " order" and a word WordNet does not contain
+//! have no senses.
+//!
+//! ```
+//! # #[cfg(feature = "senses")] {
+//! use moult::PartOfSpeech::Verb;
+//! let order: Vec<_> = moult::senses("order").collect();
+//! assert_eq!(order.len(), 24);
+//! assert_eq!(order[0].id().to_string(), "oewn-07183274-n");
+//! assert_eq!(order[0].members().collect::<Vec<_>>(), ["order"]);
+//! assert_eq!(order[6].members().collect::<Vec<_>>(), ["order", "purchase order"]);
+//! assert!(order[6].gloss().starts_with("a commercial document"));
+//! assert_eq!(moult::senses_for("order", Verb).count(), 9);
+//! assert_eq!(moult::senses("Purchase Order").next(), Some(order[6]));
+//! assert!(moult::senses("orders").next().is_none());
+//! assert!(moult::senses("qwzzx").next().is_none());
+//! # }
+//! ```
+//!
+//! The senses come in WordNet's order: the noun senses first, then the verb,
+//! adjective and adverb senses, and within a part of speech the order WordNet
+//! gives the lemma's senses. Most of that order follows the sense numbering
+//! of Princeton WordNet, which goes by frequency only where usage counts
+//! exist. It is not a ranking, and the crate does not choose a sense. Where
+//! WordNet has a spelling in two cases ("state", and "State" for the
+//! Department of State), one lookup gives the senses of both; within a part
+//! of speech, those of the spelling that is already lower case come first.
+//!
+//! [`Sense::members`] and [`Sense::gloss`] return WordNet's text unchanged. A
+//! member keeps WordNet's case and may be several words; the looked-up lemma
+//! is one of the members, and every member is a lemma that [`senses`] finds
+//! the same sense under.
+//!
+//! A [`SynsetId`] is WordNet's own id and is made to be stored. It displays
+//! as WordNet writes it, parses back from that text, and [`sense`] resolves
+//! it to its [`Sense`]. Within one edition of WordNet an id always names the
+//! same synset; [`WORDNET_EDITION`] says which edition the tables hold. A
+//! release of this crate that moves to another edition can change what a
+//! stored id gives: the synset can be gone, and [`sense`] then returns
+//! `None`; or it can have gained or lost members, or have an edited gloss.
+//!
+//! ```
+//! # #[cfg(feature = "senses")] {
+//! use moult::SynsetId;
+//! let stored = "oewn-06541210-n";
+//! let id: SynsetId = stored.parse().unwrap();
+//! let sense = moult::sense(id).unwrap();
+//! assert_eq!(sense.id().to_string(), stored);
+//! assert_eq!(sense.members().collect::<Vec<_>>(), ["order", "purchase order"]);
+//! assert_eq!(moult::WORDNET_EDITION, "2026");
+//! # }
+//! ```
+//!
+//! For inflected input, find the lemma first and look that up. [`lemmas_for`]
+//! gives the lemmas of one word, and [`singularize_phrase`] the singular of a
+//! noun phrase:
+//!
+//! ```
+//! # #[cfg(feature = "senses")] {
+//! use moult::PartOfSpeech::Noun;
+//! let lemma = moult::lemmas_for("orders", Noun).first().unwrap();
+//! assert_eq!(lemma.text, "order");
+//! assert_eq!(moult::senses_for(lemma.text, lemma.pos).count(), 15);
+//!
+//! let phrase = moult::singularize_phrase("purchase orders");
+//! assert_eq!(phrase, "purchase order");
+//! assert_eq!(moult::senses(&phrase).count(), 1);
+//! # }
+//! ```
+//!
+//! The lookups are binary searches in tables compiled into the program, and
+//! they allocate nothing, except a lower-cased key for input that is not
+//! ASCII or is longer than 64 bytes. The tables cost binary size only when
+//! they are used: about 6.9 MB for a program that calls [`senses`],
+//! [`senses_for`] or [`sense`], and about 7.6 MB more for one that also calls
+//! [`Sense::gloss`]. A program that calls none of them links neither table,
+//! and a build without the feature does not compile them at all.
+//!
 //! # Case
 //!
 //! Inflection keeps the input's case pattern. The characters of the
@@ -469,15 +575,34 @@
 //! All-caps capitalised-only verbs take an upper-case suffix too ("DJ" →
 //! "DJS"). Candidate lemmas
 //! ([`Lemma::text`]) and [`VerbReading::lemma`] are lower-case dictionary keys.
+//! The members and gloss of a sense ([Senses](#senses)) are WordNet's text in
+//! WordNet's case ("Department of State"), whatever the case of the input.
 //!
 //! [`singularize`], [`pluralize`], [`third_person_singular`], [`past_tense`]
 //! and [`past_participle`] read a single word; the phrase functions inflect the
 //! last word of a noun phrase or the first word of a verb phrase.
 //! Splitting an identifier ("OrderLines", "farm_workers") and inflecting a
 //! head-initial compound's head ("attorney general") is the caller's job.
+//! The sense lookup ([Senses](#senses)) is the one exception to the
+//! single-word rule: it matches its whole input, spaces included, against a
+//! WordNet lemma ("purchase order").
 //!
 //! [Open English WordNet]: https://en-word.net/
 
+// Without the `senses` feature the sense items do not exist, so their links in
+// the text above lead to the section that describes them.
+#![cfg_attr(
+    not(feature = "senses"),
+    doc = "
+[`Sense`]: #senses
+[`Sense::gloss`]: #senses
+[`Sense::members`]: #senses
+[`SynsetId`]: #senses
+[`WORDNET_EDITION`]: #senses
+[`sense`]: #senses
+[`senses`]: #senses
+[`senses_for`]: #senses"
+)]
 #![no_std]
 
 extern crate alloc;
@@ -495,6 +620,8 @@ mod policy;
 mod pos;
 mod resolve;
 mod rules;
+#[cfg(feature = "senses")]
+mod sense;
 mod verb;
 mod verb_form;
 mod verb_reading;
@@ -503,6 +630,11 @@ pub use inflected_forms::InflectedForms;
 pub use inflector::{Inflector, InflectorBuilder, OverrideError};
 pub use lemma::{Lemma, Lemmas};
 pub use pos::PartOfSpeech;
+#[cfg(feature = "senses")]
+pub use sense::{
+    sense, senses, senses_for, ParseSynsetIdError, Sense, SenseMembers, Senses, SynsetId,
+    WORDNET_EDITION,
+};
 pub use verb_form::{VerbForm, VerbForms};
 pub use verb_reading::{VerbReading, VerbReadings};
 

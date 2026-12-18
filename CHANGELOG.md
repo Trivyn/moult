@@ -6,6 +6,134 @@ All notable changes to this crate are recorded here. The format follows
 Every release entry has a `Host storage compatibility` subsection. It is also
 copied into the annotated release-tag notes.
 
+## [0.7.0] - 2026-12-18
+
+### Added
+
+- A word-sense and synonym lookup behind the new cargo feature `senses`, off
+  by default. `senses(lemma)` lists the senses of a lemma across all parts of
+  speech, `senses_for(lemma, pos)` those of one part of speech, and
+  `sense(id)` resolves a stored `SynsetId`. A `Sense` is a WordNet synset:
+  `id()`, `part_of_speech()`, `gloss()` (WordNet's definition) and `members()`
+  (its lemmas: the looked-up lemma and its synonyms). `SynsetId` is `Copy`,
+  displays and parses as `oewn-07183274-n`, and `WORDNET_EDITION` names the
+  pinned edition ("2026").
+- The input is a lemma as WordNet writes it, matched whole and
+  case-insensitively, and may contain spaces ("purchase order"). It is never
+  split, trimmed, inflected or lemmatized; input that is not a WordNet lemma
+  gives no senses, and nothing is guessed. Callers with inflected input
+  compose with `lemmas_for` or `singularize_phrase`. Senses come back noun,
+  verb, adjective (satellites included), then adverb, and within a part of
+  speech in WordNet's own order, which is not a frequency ranking. Members and
+  glosses are returned as WordNet writes them, multiword members included.
+  The functions are free functions, so `Inflector` overrides do not apply, and
+  lookups do not allocate except for non-ASCII input or input over 64 bytes.
+- Three generated tables carry the data: `src/sense_index.txt` (lower-cased
+  lemma to synset ids), `src/synsets.txt` (synset id to members) and
+  `src/glosses.txt` (synset id to gloss). They are derived by `cargo xtask
+  gen-data` from the pinned release, and `LICENSE-DATA` describes the
+  derivation. The feature itself changes no word table and no inflection
+  function; the changes to those in this release are listed below.
+- Cost: with the feature off, the API, binary size and compile time are
+  unchanged. The tables ship in the package either way, so the `.crate` grows
+  from 0.43 MB to 5.66 MB. With the feature on, a program pays 6.87 MB of
+  binary for the index and member tables once it calls the lookup, and
+  7.65 MB more once it calls `gloss()`.
+- Out of scope: relations such as hypernyms, ranking or choosing a sense,
+  similarity scores and usage examples.
+
+### Changed
+
+- The pinned WordNet release moves from Open English WordNet 2025 to 2026
+  (`data/MANIFEST.toml`; the generated tables are regenerated). 25 words are
+  added and 2 are removed; the form tables are unchanged. Added nouns:
+  "audiobook", "beanpole", "boba", "carnivoran", "chatbot", "chatterbot",
+  "e-book", "ebook", "reanimation", "rizz"; name "ASR"; verbs "mog", "pish",
+  "pooh", "pshaw", "reacquaint", "rizz"; adjectives "bendy", "derpy", "fun",
+  "hangry", "rebel", "woke"; adverbs "derpily", "thereunder". Removed: noun
+  "troponomy" and adverb "derp". Table sizes are now 44552 nouns, 4115 names,
+  8734 verbs, 20324 adjectives and 3774 adverbs.
+
+### Fixed
+
+- Verbs WordNet knows whose past needs a doubled final consonant, but whose
+  doubled form WordNet does not list, had a non-word past from the regular
+  rule. They are now in `PAST_DOUBLE`: "mog" ("moged" → "mogged"), "air-drop"
+  ("air-droped" → "air-dropped"), "co-occur" ("co-occured" → "co-occurred"),
+  "cross-refer" ("cross-refered" → "cross-referred"), "screenshot"
+  ("screenshoted" → "screenshotted"), "chit-chat", "air-ship", "bed-hop",
+  "comparison-shop", "dry-rot", "flat-hat", "flim-flam", "gift-wrap",
+  "globe-trot", "hop-skip", "hot-dog", "one-step", "she-bop", "side-slip" and
+  "two-step".
+- The irregular compounds "by-bid" and "render-set" now keep the unchanged
+  past of "bid" and "set" ("by-bided" → "by-bid", "render-seted" →
+  "render-set").
+- Other compounds of an irregular or doubling verb, which WordNet lists
+  without forms, took a regular past. They now follow their last element:
+  "chicken-fight" and "chickenfight" ("chicken-fighted" → "chicken-fought"),
+  "fistfight" ("fistfought"), "prizefight" ("prizefought"), "film-make"
+  ("film-made"), "sharpshoot" ("sharpshot"), "finedraw" (past "finedrew",
+  participle "finedrawn"), "dispread" (unchanged, as "spread") and "re-equip"
+  ("re-equiped" → "re-equipped"). The new forms lemmatize back to their verbs,
+  and `verb_readings` no longer reads the old regular spellings
+  ("fistfighted", "dispreaded") as their past.
+- The three hyphenated verbs that end in a particle inflected the particle.
+  They now inflect their first element and keep the hyphen, as their spaced
+  spellings do in a phrase ("log in" → "logs in", "logged in"): "log-in"
+  ("log-ins" → "logs-in", "log-ined" → "logged-in"), "matt-up" ("matts-up",
+  "matted-up") and "white-out" ("whites-out", "whited-out"). The new forms
+  are rows of `VERB_EXTRA_FORMS`; `THIRD_PERSON` may now name such a row
+  where WordNet has no form. The closed spelling "whiteout" keeps
+  "whiteouts" and "whiteouted".
+
+### Host storage compatibility
+
+- Affected seam: the output of `singularize`, `lemmatize`, `lemmas`,
+  `lemmas_for`, `is_noun`, `third_person_singular`, `past_tense`,
+  `past_participle`, `past_tense_forms`, `past_participle_forms` and
+  `verb_readings`, of their `_phrase` variants (`singularize_phrase`,
+  `third_person_singular_phrase`, `past_tense_phrase`,
+  `past_participle_phrase`) and of the `Inflector` methods of the same names,
+  for the added and removed words and the fixed verbs above. The crate has no
+  storage of its own, so the change is host-visible.
+- Old and new behaviour: `singularize("chatbots")` was "chatbots", now
+  "chatbot"; `singularize("troponomies")` was "troponomy", now unchanged;
+  `past_tense("reacquaint")` was "reacquaint", now "reacquainted";
+  `past_tense("air-drop")` was "air-droped", now "air-dropped";
+  `past_tense("fistfight")` was "fistfighted", now "fistfought";
+  `past_tense_phrase("re-equip the team")` was "re-equiped the team", now
+  "re-equipped the team"; `third_person_singular("log-in")` was "log-ins",
+  now "logs-in"; `past_tense("log-in")` was "log-ined", now "logged-in";
+  `verb_readings("log-ins")` named "log-in" and is now empty;
+  `past_tense("mog")` was "mog" (unknown verb), now "mogged".
+- A host that stored a value derived from one of these inputs must re-derive
+  it. A host migration is required only for hosts that persisted outputs for
+  the words listed above; for all other inputs the outputs are unchanged.
+- The `senses` feature changes the output of no existing function. It
+  introduces a new derived persistent identifier, the synset id (`SynsetId`,
+  written `oewn-NNNNNNNN-p`), valid for the pinned WordNet edition named by
+  `WORDNET_EDITION`. A host that stores ids should store the edition with
+  them and handle `sense(id)` returning `None`. Future WordNet bumps will list
+  the removed ids here. No host migration is required to adopt 0.7.0 for the
+  feature itself. The packaged crate grows to 5.66 MB whether or not the
+  feature is enabled.
+- Synset ids across the pin change (2025 → 2026): the edition has 107,535
+  synsets against 107,519. 55 ids are new and 39 are gone. Of the ids in both
+  editions, 62 have different members and 37 a different gloss, 89 synsets in
+  all. No earlier release exposed synset ids, so no host holds a removed one;
+  from this release on a removed id is a host-visible change. The 39 ids the
+  2026 edition no longer has: `oewn-00018727-r`, `oewn-00208155-n`,
+  `oewn-00223145-s`, `oewn-00711454-v`, `oewn-00905166-v`, `oewn-01078146-s`,
+  `oewn-01208990-s`, `oewn-01757404-v`, `oewn-01852317-n`, `oewn-02132531-v`,
+  `oewn-02297229-n`, `oewn-02300094-n`, `oewn-02300590-n`, `oewn-02300870-n`,
+  `oewn-02301809-n`, `oewn-02302157-n`, `oewn-02306429-n`, `oewn-02310333-n`,
+  `oewn-02311387-n`, `oewn-02313237-n`, `oewn-02352097-s`, `oewn-02479168-s`,
+  `oewn-05698967-n`, `oewn-06427692-n`, `oewn-07001985-n`, `oewn-08481460-n`,
+  `oewn-08662608-n`, `oewn-13800883-n`, `oewn-14509706-n`, `oewn-80258799-n`,
+  `oewn-81484980-r`, `oewn-81779340-n`, `oewn-83131879-n`, `oewn-84172907-n`,
+  `oewn-86432478-n`, `oewn-86613990-n`, `oewn-89071275-n`, `oewn-89665091-n`,
+  `oewn-90010601-s`.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added

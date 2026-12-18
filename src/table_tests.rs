@@ -978,3 +978,173 @@ fn past_forms_leave_room_for_an_override() {
     std::println!("past forms: max count {} ({})", max.0, max.1);
     assert!(max.0 <= room, "{} has {} forms", max.1, max.0);
 }
+
+/// The sense tables: their shape, and that the index, the synsets and the
+/// glosses agree with one another and with the public lookup.
+#[cfg(feature = "senses")]
+mod sense_tables {
+    extern crate std;
+
+    use alloc::vec::Vec;
+    use std::string::{String, ToString};
+
+    use crate::case::Lower;
+    use crate::lookup::value;
+    use crate::{data, sense, senses, senses_for, PartOfSpeech, SynsetId};
+
+    /// The `(key, value)` rows of a sense table, checking the shape of every
+    /// line on the way: one tab, a key and a value, keys sorted and unique.
+    fn rows(name: &str, table: &'static str) -> Vec<(&'static str, &'static str)> {
+        assert!(table.ends_with('\n'), "{name} does not end with a newline");
+        let rows: Vec<(&str, &str)> = table
+            .strip_suffix('\n')
+            .unwrap_or(table)
+            .split('\n')
+            .map(|line| {
+                assert_eq!(line.matches('\t').count(), 1, "{name}: {line:?}");
+                let (key, value) = line.split_once('\t').unwrap();
+                assert!(!key.is_empty() && !value.is_empty(), "{name}: {line:?}");
+                (key, value)
+            })
+            .collect();
+        for pair in rows.windows(2) {
+            assert!(
+                pair[0].0.as_bytes() < pair[1].0.as_bytes(),
+                "{name}: {:?} is not before {:?}",
+                pair[0].0,
+                pair[1].0
+            );
+        }
+        rows
+    }
+
+    /// The id a table writes as `key`.
+    fn id(key: &str) -> SynsetId {
+        let parsed = std::format!("oewn-{key}").parse::<SynsetId>();
+        parsed.unwrap_or_else(|_| panic!("{key:?} is not a synset id"))
+    }
+
+    #[test]
+    fn sense_tables_are_well_formed() {
+        let index = rows("SENSE_INDEX", data::SENSE_INDEX);
+        let synsets = rows("SYNSETS", data::SYNSETS);
+        let glosses = rows("GLOSSES", data::GLOSSES);
+        assert!(!index.is_empty() && !synsets.is_empty());
+        // The same synsets, in the same order, in both tables.
+        assert_eq!(synsets.len(), glosses.len());
+        assert!(synsets.iter().zip(&glosses).all(|(s, g)| s.0 == g.0));
+        for &(key, members) in &synsets {
+            id(key);
+            let members: Vec<&str> = members.split('|').collect();
+            for (i, member) in members.iter().enumerate() {
+                assert!(!member.is_empty(), "{key}: an empty member");
+                assert!(!members[..i].contains(member), "{key}: {member} twice");
+            }
+        }
+        for &(lemma, _) in &index {
+            // A key is what a lookup of it searches for.
+            assert_eq!(Lower::new(lemma).as_str(), lemma, "{lemma:?}");
+        }
+    }
+
+    #[test]
+    fn every_index_line_lists_synsets_of_its_lemma() {
+        let order = |pos: PartOfSpeech| match pos {
+            PartOfSpeech::Noun => 0,
+            PartOfSpeech::Verb => 1,
+            PartOfSpeech::Adjective => 2,
+            PartOfSpeech::Adverb => 3,
+        };
+        let mut bad: Vec<String> = Vec::new();
+        for (lemma, ids) in rows("SENSE_INDEX", data::SENSE_INDEX) {
+            let keys: Vec<&str> = ids.split(' ').collect();
+            let mut last = 0;
+            for (i, key) in keys.iter().enumerate() {
+                let id = id(key);
+                if keys[..i].contains(key) {
+                    bad.push(std::format!("{lemma}: {key} twice"));
+                }
+                // Nouns, then verbs, adjectives and adverbs.
+                if order(id.part_of_speech()) < last {
+                    bad.push(std::format!("{lemma}: {key} out of order"));
+                }
+                last = order(id.part_of_speech());
+                // The synset exists and has the lemma among its members.
+                match sense(id) {
+                    Some(found) => {
+                        if !found.members().any(|m| m.to_lowercase() == lemma) {
+                            bad.push(std::format!("{lemma}: not a member of {key}"));
+                        }
+                    }
+                    None => bad.push(std::format!("{lemma}: {key} is not a synset")),
+                }
+            }
+            // The public lookup yields every id of the line, in order.
+            let found: Vec<String> = senses(lemma).map(|s| s.id().to_string()).collect();
+            if !found
+                .iter()
+                .map(|id| &id["oewn-".len()..])
+                .eq(keys.iter().copied())
+            {
+                bad.push(std::format!("{lemma}: senses() gives {found:?}"));
+            }
+            // Each part of speech gives its own senses and no others, and
+            // the four together are the whole line in its order.
+            let mut by_pos: Vec<String> = Vec::new();
+            for pos in [
+                PartOfSpeech::Noun,
+                PartOfSpeech::Verb,
+                PartOfSpeech::Adjective,
+                PartOfSpeech::Adverb,
+            ] {
+                for found in senses_for(lemma, pos) {
+                    if found.part_of_speech() != pos {
+                        bad.push(std::format!("{lemma}: {} for {pos:?}", found.id()));
+                    }
+                    by_pos.push(found.id().to_string());
+                }
+            }
+            if by_pos != found {
+                bad.push(std::format!("{lemma}: senses_for() gives {by_pos:?}"));
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    #[test]
+    fn every_member_is_indexed_under_its_synset() {
+        let mut bad: Vec<String> = Vec::new();
+        for (key, members) in rows("SYNSETS", data::SYNSETS) {
+            for member in members.split('|') {
+                let listed = value(data::SENSE_INDEX, &member.to_lowercase())
+                    .is_some_and(|ids| ids.split(' ').any(|id| id == key));
+                // The same through the public lookup, in the member's own case.
+                let found = senses(member).any(|s| s.id() == id(key));
+                if !listed || !found {
+                    bad.push(std::format!("{key}: {member}"));
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "members that do not lead back to their synset:\n{}",
+            bad.join("\n")
+        );
+    }
+
+    #[test]
+    fn every_synset_resolves_from_its_id() {
+        let synsets = rows("SYNSETS", data::SYNSETS);
+        let glosses = rows("GLOSSES", data::GLOSSES);
+        for (&(key, members), &(_, gloss)) in synsets.iter().zip(&glosses) {
+            let id = id(key);
+            assert_eq!(id.to_string(), std::format!("oewn-{key}"));
+            assert_eq!(id.to_string().parse(), Ok(id));
+            let found = sense(id).unwrap_or_else(|| panic!("{key} does not resolve"));
+            assert_eq!(found.id(), id);
+            assert_eq!(found.part_of_speech(), id.part_of_speech());
+            assert!(found.members().eq(members.split('|')), "{key}");
+            assert_eq!(found.gloss(), gloss, "{key}");
+        }
+    }
+}

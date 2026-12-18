@@ -326,3 +326,98 @@ fn past_forms_is_an_exact_size_iterator() {
     assert!(!forms.is_empty());
     assert!(!format!("{forms:?}").is_empty());
 }
+
+#[cfg(feature = "senses")]
+#[test]
+fn sense_lookups_never_panic() {
+    use moult::PartOfSpeech::{Adjective, Adverb, Noun, Verb};
+    use moult::SynsetId;
+
+    fn check(input: &str) {
+        let all: Vec<moult::Sense> = moult::senses(input).collect();
+        let by_pos: usize = [Noun, Verb, Adjective, Adverb]
+            .iter()
+            .map(|&pos| moult::senses_for(input, pos).count())
+            .sum();
+        assert_eq!(all.len(), by_pos, "{input:?}");
+        for sense in all {
+            assert!(sense.members().count() > 0, "{input:?}");
+            assert!(!sense.gloss().is_empty(), "{input:?}");
+            assert_eq!(moult::sense(sense.id()), Some(sense), "{input:?}");
+            assert!(!format!("{sense:?}").is_empty());
+        }
+        // An id parses only from the text it prints as, and resolving it
+        // never panics, whether or not WordNet has it.
+        if let Ok(id) = input.parse::<SynsetId>() {
+            assert_eq!(id.to_string(), input);
+            if let Some(sense) = moult::sense(id) {
+                assert_eq!(sense.id(), id);
+                assert!(!sense.gloss().is_empty());
+            }
+        }
+    }
+
+    for input in [
+        "",
+        " ",
+        "\t",
+        "\n",
+        "\0",
+        "|",
+        "order\t07183274-n",
+        "order\n",
+        "\norder",
+        "order|purchase order",
+        "purchase order\0",
+        "07183274-n",
+        "oewn-07183274-n",
+        "oewn-99999999-s",
+        "oewn-",
+        "CAFÉ",
+        "Straße",
+        "İstanbul",
+        "ΟΔΟΣ",
+        "日本語",
+        "😀",
+        "\u{a0}",
+    ] {
+        check(input);
+    }
+    for n in [64, 65, 200, 5000] {
+        for unit in ["a", "É", "a b ", "\t", "order "] {
+            check(&unit.repeat(n));
+        }
+    }
+
+    let alphabet: Vec<char> = "abcdeorstABCDEORST0123456789-' \t\n|\0\u{e9}\u{df}\u{130}\u{1F600}"
+        .chars()
+        .collect();
+    let words = ["order", "port", "state", "purchase order", "oewn-"];
+    let letters = ['n', 'v', 'a', 's', 'r', 'x', 'N'];
+    let mut rng = Xorshift(0x9E37_79B9_7F4A_7C15);
+    for i in 0..20_000 {
+        let len = (rng.next() % 12) as usize;
+        let tail: String = (0..len)
+            .map(|_| alphabet[(rng.next() % alphabet.len() as u64) as usize])
+            .collect();
+        let input = match i % 4 {
+            // A lemma with something after it, or before it.
+            0 => format!(
+                "{}{tail}",
+                words[(rng.next() % words.len() as u64) as usize]
+            ),
+            1 => format!(
+                "{tail}{}",
+                words[(rng.next() % words.len() as u64) as usize]
+            ),
+            // A well-formed id, or nearly one.
+            2 => format!(
+                "oewn-{:08}-{}",
+                rng.next() % 150_000_000,
+                letters[(rng.next() % letters.len() as u64) as usize]
+            ),
+            _ => tail,
+        };
+        check(&input);
+    }
+}

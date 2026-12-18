@@ -24,8 +24,8 @@ tables do, which is the point: it shows what a policy change did.
 ## What is compared
 
 - Universe: the lower-case WordNet verb lemmas in `src/verbs.txt` that have an AGID
-  `V` or `V?` entry (8271 lemmas).
-- Forms fed to moult (17937): every past and past participle AGID lists for those
+  `V` or `V?` entry (8276 lemmas).
+- Forms fed to moult (17947): every past and past participle AGID lists for those
   lemmas, every WordNet verb form of them (`VERB_FORMS` in `src/data.rs`),
   every form named by a `VERB_PARTS` or `VERB_EXTRA_FORMS` row in
   `src/policy.rs`, and one regular -ed probe (`+ed`, `+d` after `e`, `y` to
@@ -60,16 +60,16 @@ tables do, which is the point: it shows what a policy change did.
 
 ## Buckets
 
-Each disagreement lands in the first bucket that applies, in this order. Total: 480 rows.
+Each disagreement lands in the first bucket that applies, in this order. Total: 478 rows.
 
 | bucket | count | meaning |
 |---|---|---|
 | missing-past | 26 | AGID lists the form as a standard past of the lemma; moult does not read it so. |
 | missing-participle | 9 | AGID lists the form as a standard past participle of the lemma; moult does not read it so. |
 | known-limitation | 15 | moult reads the lemma's undoubled -ed spelling as its past; AGID doubles the consonant. Readings are no more precise than lemmas_for, whose stem rules know nothing about doubling. |
-| extra-past | 21 | moult reads the form as a past of the lemma; AGID lists it for the lemma in neither slot. |
-| extra-participle | 14 | moult reads the form as a past participle of the lemma; AGID lists it for the lemma in neither slot. |
-| agid-variant | 395 | moult and AGID agree on every standard entry; moult also accepts a slot where AGID lists the form only as a variant. |
+| extra-past | 22 | moult reads the form as a past of the lemma; AGID lists it for the lemma in neither slot. |
+| extra-participle | 12 | moult reads the form as a past participle of the lemma; AGID lists it for the lemma in neither slot. |
+| agid-variant | 394 | moult and AGID agree on every standard entry; moult also accepts a slot where AGID lists the form only as a variant. |
 
 Every row of a judged bucket (all but `known-limitation` and `agid-variant`)
 carries its reason from `REASONS` in `diff.py`; the run fails when a judged row
@@ -152,7 +152,7 @@ The probe spelling (`regular_ed`, no doubling) of a lemma AGID marks irregular w
 | uped | up | past+pastpart | - |
 | wraped | wrap | past+pastpart | - |
 
-### extra-past (21)
+### extra-past (22)
 
 moult reads the form as a past of the lemma; AGID lists it for the lemma in neither slot.
 
@@ -166,6 +166,7 @@ Forms WordNet lists that AGID does not (archaic forms such as abought, gan, reft
 | chevied | chivy | past+pastpart | - | WordNet lists it under this lemma as a spelling variant; AGID files the variant under its own headword |
 | chivvied | chivy | past+pastpart | - | WordNet lists it under this lemma as a spelling variant; AGID files the variant under its own headword |
 | co-ordinated | coordinate | past+pastpart | - | WordNet lists it under this lemma as a spelling variant; AGID files the variant under its own headword |
+| dispread | dispread | past+pastpart | - | AGID guesses this line (`?`: "dispreadded", "dispreaded"); dispread is a prefixed spread and keeps its form, as bespread and overspread do in AGID and WordNet (VERB_PARTS) |
 | gan | gin | past | - | WordNet lists it (archaic); classified with its historical reading (gin, begin) |
 | gript | grip | past+pastpart | - | WordNet lists it (archaic); classified with its historical reading |
 | inwove | inweave | past | - | WordNet lists it (archaic); classified with its historical reading (as wove of weave) |
@@ -182,7 +183,7 @@ Forms WordNet lists that AGID does not (archaic forms such as abought, gan, reft
 | unwove | unweave | past | - | policy-added past of unweave, as wove of weave; AGID lists the regular unweaved only |
 | uphove | upheave | past+pastpart | - | WordNet lists it (archaic); classified with its historical reading |
 
-### extra-participle (14)
+### extra-participle (12)
 
 moult reads the form as a past participle of the lemma; AGID lists it for the lemma in neither slot.
 
@@ -191,8 +192,6 @@ Regular `-ed` forms that are participles too in a WordNet sense AGID's participl
 | form | lemma | moult | agid | why |
 |---|---|---|---|---|
 | beholden | behold | pastpart | - | WordNet lists it (archaic); classified with its historical reading (the old participle, now the adjective) |
-| finedrawed | finedraw | past+pastpart | past(v) | AGID guesses this line (`?`) and lists the -ed spelling as a variant past only; the -ed rule reads it as past and participle |
-| finedrawwed | finedraw | past+pastpart | past(v) | AGID guesses this line (`?`) and lists the -ed spelling as a variant past only; the -ed rule reads it as past and participle |
 | flied | fly | past+pastpart | past | baseball sense (hit a fly) is a WordNet sense; "has flied out" is standard, AGID lists the past only |
 | inweaved | inweave | past+pastpart | past | a regular -ed is past and participle, as interweaved is; AGID lists the past only |
 | lied | lie | past+pastpart | past | WordNet merges lie (recline) and lie (tell an untruth) in one lemma, and "has lied" is standard; AGID lists lied as a past only |
@@ -205,7 +204,7 @@ Regular `-ed` forms that are participles too in a WordNet sense AGID's participl
 | unweaved | unweave | past+pastpart | past | a regular -ed is past and participle, as weaved is; AGID lists the past only |
 | weaved | weave | past+pastpart | past | weave (sway, zigzag) is regular in both slots ("has weaved through traffic"); AGID's participle group has only woven |
 
-### agid-variant (395)
+### agid-variant (394)
 
 moult and AGID agree on every standard entry; moult also accepts a slot where AGID lists the form only as a variant.
 
@@ -220,7 +219,7 @@ Recorded, not judged: mostly regular `-ed` readings of lemmas whose AGID line is
 | lyriced | lyric | past+pastpart | past(v)+pastpart(v) |
 | patronaged | patronage | past+pastpart | past(v)+pastpart(v) |
 | rubriced | rubric | past+pastpart | past(v)+pastpart(v) |
-| spreadeagled | spreadeagle | past+pastpart | past(v)+pastpart(v) |
+| spreadeagleed | spreadeagle | past+pastpart | past(v)+pastpart(v) |
 
 ## Policy rows AGID disputes
 
@@ -229,7 +228,7 @@ fed through the same comparison. Rows below are policy pairs that fall in a
 bucket other than `missing-*` (a missing row is a gap in the policy, not a
 dispute).
 
-41 row(s).
+47 row(s).
 
 | form | lemma | moult | agid | bucket |
 |---|---|---|---|---|
@@ -244,6 +243,10 @@ dispute).
 | chidden | chide | pastpart | pastpart(v) | agid-variant |
 | costed | cost | past+pastpart | past(v)+pastpart(v) | agid-variant |
 | counterstruck | counterstrike | past+pastpart | past(v)+pastpart(v) | agid-variant |
+| dispread | dispread | past+pastpart | - | extra-past |
+| finedrawn | finedraw | pastpart | pastpart(v) | agid-variant |
+| finedrew | finedraw | past | past(v) | agid-variant |
+| fistfought | fistfight | past+pastpart | past(v)+pastpart(v) | agid-variant |
 | flied | fly | past+pastpart | past | extra-participle |
 | gan | gin | past | - | extra-past |
 | gript | grip | past+pastpart | - | extra-past |
@@ -258,9 +261,11 @@ dispute).
 | overbidden | overbid | pastpart | pastpart(v) | agid-variant |
 | oversewn | oversew | pastpart | pastpart(v) | agid-variant |
 | pent | pen | past+pastpart | past(v)+pastpart(v) | agid-variant |
+| prizefought | prizefight | past+pastpart | past(v)+pastpart(v) | agid-variant |
 | reft | reave | past+pastpart | - | extra-past |
 | resewn | resew | pastpart | pastpart(v) | agid-variant |
 | ringed | ring | past+pastpart | past | extra-participle |
+| sharpshot | sharpshoot | past+pastpart | past(v)+pastpart(v) | agid-variant |
 | shewed | shew | past+pastpart | past | extra-participle |
 | shitted | shit | past+pastpart | - | extra-past |
 | ski'd | ski | past+pastpart | - | extra-past |
@@ -277,7 +282,7 @@ dispute).
 
 ## Generation: past tense and past participle
 
-The second comparison checks what moult generates. For each of the 8271 lemmas above
+The second comparison checks what moult generates. For each of the 8276 lemmas above
 it takes `past_tense(lemma)` and `past_participle(lemma)` (`cargo xtask-inflect --past`) and
 compares each with the first standard entry of the same AGID slot (the first form with no
 `~`, `!`, `?` tag and a variant level of at most 1; same layouts as above, so `be` has past
@@ -288,7 +293,7 @@ columns `lemma`, `slot`, `moult`, `agid`, `bucket`, sorted; for a `form-not-atte
 `moult` is the unattested item and `agid` is `-`. A canonical form that equals AGID's
 first standard entry has no row.
 
-Total: 418 rows.
+Total: 419 rows.
 
 | bucket | count | meaning | reason |
 |---|---|---|---|
@@ -296,7 +301,7 @@ Total: 418 rows.
 | us-single-l | 0 | moult spells the form with a single l (traveled); AGID's first standard entry doubles it (travelled). | American canonical spelling: -l is not doubled before -ed in an unstressed syllable. |
 | choice-differs | 21 | moult's canonical form is another entry of the same AGID slot (a variant, or a later standard one) for a lemma with a `PAST_CHOICE` row: a deliberate pick. | PAST_CHOICE picks the form deliberately (the sense, the American usage or the current standard); see the row's comment in src/policy.rs. |
 | other | 14 | Anything else: not explained by the buckets above. | per row below |
-| form-not-attested | 25 | A `*_forms` item that is neither an AGID form of its slot (at any level) nor a WordNet form of the lemma. | The same judged policy forms as the readings comparison above (see REASONS: knit, slayed, weaved, lied, unwove, undergrew ...), plus the `other` rows; the reason is the one given there. |
+| form-not-attested | 26 | A `*_forms` item that is neither an AGID form of its slot (at any level) nor a WordNet form of the lemma. | The same judged policy forms as the readings comparison above (see REASONS: knit, slayed, weaved, lied, unwove, undergrew ...), plus the `other` rows; the reason is the one given there. |
 
 ### agid-missing (358)
 
@@ -392,7 +397,7 @@ The first 40 of 358 rows; the rest are in `expected-past.tsv`.
 | will | past | will | willed | MODALS are returned unchanged, as by third_person_singular; AGID's willed belongs to the lexical will (bequeath, intend), which moult does not separate from the modal. |
 | will | pastpart | will | willed | MODALS are returned unchanged, as by third_person_singular; AGID's willed belongs to the lexical will (bequeath, intend), which moult does not separate from the modal. |
 
-### form-not-attested (25)
+### form-not-attested (26)
 
 | lemma | slot | moult | agid |
 |---|---|---|---|
@@ -403,7 +408,8 @@ The first 40 of 358 rows; the rest are in `expected-past.tsv`.
 | can | pastpart | can | - |
 | cooccur | past | cooccurred | - |
 | cooccur | pastpart | cooccurred | - |
-| finedraw | pastpart | finedrawed | - |
+| dispread | past | dispread | - |
+| dispread | pastpart | dispread | - |
 | fly | pastpart | flied | - |
 | inweave | pastpart | inweaved | - |
 | knit | past | knit | - |

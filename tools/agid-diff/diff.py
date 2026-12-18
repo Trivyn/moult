@@ -74,8 +74,6 @@ NOT_A_SENSE = "that sense is not a WordNet sense of the lemma, so the policy lea
 REASONS = {
     # extra-participle
     ("beholden", "behold"): WORDNET_ARCHAIC + " (the old participle, now the adjective)",
-    ("finedrawed", "finedraw"): "AGID guesses this line (`?`) and lists the -ed spelling as a variant past only; the -ed rule reads it as past and participle",
-    ("finedrawwed", "finedraw"): "AGID guesses this line (`?`) and lists the -ed spelling as a variant past only; the -ed rule reads it as past and participle",
     ("flied", "fly"): "baseball sense (hit a fly) is a WordNet sense; \"has flied out\" is standard, AGID lists the past only",
     ("inweaved", "inweave"): "a regular -ed is past and participle, as interweaved is; AGID lists the past only",
     ("slayed", "slay"): "slayed is current standard usage beside slew/slain (Cambridge, Merriam-Webster), past and participle; AGID lists it as a variant",
@@ -95,6 +93,7 @@ REASONS = {
     ("chevied", "chivy"): WORDNET_VARIANT,
     ("chivvied", "chivy"): WORDNET_VARIANT,
     ("co-ordinated", "coordinate"): WORDNET_VARIANT,
+    ("dispread", "dispread"): "AGID guesses this line (`?`: \"dispreadded\", \"dispreaded\"); dispread is a prefixed spread and keeps its form, as bespread and overspread do in AGID and WordNet (VERB_PARTS)",
     ("gan", "gin"): WORDNET_ARCHAIC + " (gin, begin)",
     ("gript", "grip"): WORDNET_ARCHAIC,
     ("inwove", "inweave"): WORDNET_ARCHAIC + " (as wove of weave)",

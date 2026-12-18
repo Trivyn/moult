@@ -298,6 +298,7 @@ asiatic
 asin
 asl
 asmr
+asr
 assamese
 assyrian
 assyriology

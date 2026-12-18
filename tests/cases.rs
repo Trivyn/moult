@@ -8,6 +8,11 @@ use moult::PartOfSpeech::{self, Adjective, Adverb, Noun, Verb};
 use std::borrow::Cow;
 
 const SINGULAR: &[(&str, &str)] = &[
+    // Words added in the 2026 edition; a removed word is no longer a noun.
+    ("chatbots", "chatbot"),
+    ("ebooks", "ebook"),
+    ("audiobooks", "audiobook"),
+    ("troponomies", "troponomies"),
     // Regular plurals.
     ("territories", "territory"),
     ("boxes", "box"),
@@ -141,6 +146,15 @@ const SINGULAR: &[(&str, &str)] = &[
 ];
 
 const THIRD_PERSON: &[(&str, &str)] = &[
+    // Verbs added in the 2026 edition.
+    ("mog", "mogs"),
+    ("rizz", "rizzes"),
+    ("reacquaint", "reacquaints"),
+    // Hyphenated verbs that end in a particle inflect their first element.
+    ("log-in", "logs-in"),
+    ("matt-up", "matts-up"),
+    ("white-out", "whites-out"),
+    ("LOG-IN", "LOGS-IN"),
     // Sibilants take -es.
     ("pass", "passes"),
     ("fix", "fixes"),
@@ -297,6 +311,32 @@ const PLURAL: &[(&str, &str)] = &[
 // Past tense, American spelling. WordNet's British doubling ("travelled") is
 // not produced; the policy chooses the past where WordNet lists several.
 const PAST_TENSE: &[(&str, &str)] = &[
+    // Hyphenated verbs whose past doubles the final consonant (2026 edition
+    // and earlier), and irregular compounds with no WordNet row.
+    ("mog", "mogged"),
+    ("air-drop", "air-dropped"),
+    ("co-occur", "co-occurred"),
+    ("cross-refer", "cross-referred"),
+    ("screenshot", "screenshotted"),
+    ("chit-chat", "chit-chatted"),
+    ("reacquaint", "reacquainted"),
+    ("by-bid", "by-bid"),
+    ("render-set", "render-set"),
+    // Compounds of an irregular or doubling verb that WordNet gives no forms.
+    ("chicken-fight", "chicken-fought"),
+    ("chickenfight", "chickenfought"),
+    ("fistfight", "fistfought"),
+    ("prizefight", "prizefought"),
+    ("film-make", "film-made"),
+    ("finedraw", "finedrew"),
+    ("sharpshoot", "sharpshot"),
+    ("dispread", "dispread"),
+    ("re-equip", "re-equipped"),
+    // Hyphenated verbs that end in a particle inflect their first element.
+    ("log-in", "logged-in"),
+    ("matt-up", "matted-up"),
+    ("white-out", "whited-out"),
+    ("Log-in", "Logged-in"),
     // Regular -ed, -d and consonant + y.
     ("mentor", "mentored"),
     ("live", "lived"),
@@ -380,6 +420,31 @@ const PAST_TENSE: &[(&str, &str)] = &[
 
 // Past participle: the same choices, with the participle slot's own forms.
 const PAST_PARTICIPLE: &[(&str, &str)] = &[
+    // Hyphenated verbs whose past doubles the final consonant (2026 edition
+    // and earlier), and irregular compounds with no WordNet row.
+    ("mog", "mogged"),
+    ("air-drop", "air-dropped"),
+    ("co-occur", "co-occurred"),
+    ("cross-refer", "cross-referred"),
+    ("screenshot", "screenshotted"),
+    ("chit-chat", "chit-chatted"),
+    ("reacquaint", "reacquainted"),
+    ("by-bid", "by-bid"),
+    ("render-set", "render-set"),
+    // Compounds of an irregular or doubling verb that WordNet gives no forms.
+    ("chicken-fight", "chicken-fought"),
+    ("chickenfight", "chickenfought"),
+    ("fistfight", "fistfought"),
+    ("prizefight", "prizefought"),
+    ("film-make", "film-made"),
+    ("finedraw", "finedrawn"),
+    ("sharpshoot", "sharpshot"),
+    ("dispread", "dispread"),
+    ("re-equip", "re-equipped"),
+    // Hyphenated verbs that end in a particle inflect their first element.
+    ("log-in", "logged-in"),
+    ("matt-up", "matted-up"),
+    ("white-out", "whited-out"),
     // Regular, doubling and American single spellings.
     ("mentor", "mentored"),
     ("prove", "proved"),
@@ -454,6 +519,19 @@ fn third_person_singular_cases() {
 /// part of speech, plus the case-kept results. The expected value is the first
 /// candidate with the input's case pattern.
 const LEMMA: &[(&str, PartOfSpeech, &str)] = &[
+    // Words added in the 2026 edition, and doubled past forms read back.
+    ("funner", Adjective, "fun"),
+    ("funnest", Adjective, "fun"),
+    ("mogged", Verb, "mog"),
+    ("air-dropped", Verb, "air-drop"),
+    ("co-occurred", Verb, "co-occur"),
+    ("fistfought", Verb, "fistfight"),
+    ("film-made", Verb, "film-make"),
+    ("finedrawn", Verb, "finedraw"),
+    ("re-equipped", Verb, "re-equip"),
+    ("logged-in", Verb, "log-in"),
+    ("logs-in", Verb, "log-in"),
+    ("whites-out", Verb, "white-out"),
     // Irregular forms from WordNet's form list.
     ("made", Verb, "make"),
     ("went", Verb, "go"),
@@ -576,4 +654,39 @@ fn past_tense_cases() {
 #[test]
 fn past_participle_cases() {
     check(PAST_PARTICIPLE, moult::past_participle);
+}
+
+#[test]
+fn doubled_past_forms_hold_no_non_word() {
+    for (word, want) in [
+        ("mog", "mogged"),
+        ("air-drop", "air-dropped"),
+        ("co-occur", "co-occurred"),
+        ("cross-refer", "cross-referred"),
+        ("by-bid", "by-bid"),
+        ("render-set", "render-set"),
+        ("fistfight", "fistfought"),
+        ("film-make", "film-made"),
+        ("sharpshoot", "sharpshot"),
+        ("dispread", "dispread"),
+        ("re-equip", "re-equipped"),
+        ("log-in", "logged-in"),
+        ("matt-up", "matted-up"),
+        ("white-out", "whited-out"),
+    ] {
+        let tense: Vec<_> = moult::past_tense_forms(word).collect();
+        let participle: Vec<_> = moult::past_participle_forms(word).collect();
+        assert_eq!(tense.first().map(|f| &**f), Some(want), "{word}: {tense:?}");
+        assert_eq!(
+            participle.first().map(|f| &**f),
+            Some(want),
+            "{word}: {participle:?}"
+        );
+        for f in tense.iter().chain(&participle) {
+            assert!(
+                moult::verb_readings(f).any(|r| r.lemma == word),
+                "{word}: {f} does not read back"
+            );
+        }
+    }
 }
