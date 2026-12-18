@@ -6,6 +6,76 @@ All notable changes to this crate are recorded here. The format follows
 Every release entry has a `Host storage compatibility` subsection. It is also
 copied into the annotated release-tag notes.
 
+## [0.7.0] - 2026-12-18
+
+### Changed
+
+- The pinned WordNet release moves from Open English WordNet 2025 to 2026
+  (`data/MANIFEST.toml`; the generated tables are regenerated). 25 words are
+  added and 2 are removed; the form tables are unchanged. Added nouns:
+  "audiobook", "beanpole", "boba", "carnivoran", "chatbot", "chatterbot",
+  "e-book", "ebook", "reanimation", "rizz"; name "ASR"; verbs "mog", "pish",
+  "pooh", "pshaw", "reacquaint", "rizz"; adjectives "bendy", "derpy", "fun",
+  "hangry", "rebel", "woke"; adverbs "derpily", "thereunder". Removed: noun
+  "troponomy" and adverb "derp". Table sizes are now 44552 nouns, 4115 names,
+  8734 verbs, 20324 adjectives and 3774 adverbs.
+
+### Fixed
+
+- Verbs WordNet knows whose past needs a doubled final consonant, but whose
+  doubled form WordNet does not list, had a non-word past from the regular
+  rule. They are now in `PAST_DOUBLE`: "mog" ("moged" → "mogged"), "air-drop"
+  ("air-droped" → "air-dropped"), "co-occur" ("co-occured" → "co-occurred"),
+  "cross-refer" ("cross-refered" → "cross-referred"), "screenshot"
+  ("screenshoted" → "screenshotted"), "chit-chat", "air-ship", "bed-hop",
+  "comparison-shop", "dry-rot", "flat-hat", "flim-flam", "gift-wrap",
+  "globe-trot", "hop-skip", "hot-dog", "one-step", "she-bop", "side-slip" and
+  "two-step".
+- The irregular compounds "by-bid" and "render-set" now keep the unchanged
+  past of "bid" and "set" ("by-bided" → "by-bid", "render-seted" →
+  "render-set").
+- Other compounds of an irregular or doubling verb, which WordNet lists
+  without forms, took a regular past. They now follow their last element:
+  "chicken-fight" and "chickenfight" ("chicken-fighted" → "chicken-fought"),
+  "fistfight" ("fistfought"), "prizefight" ("prizefought"), "film-make"
+  ("film-made"), "sharpshoot" ("sharpshot"), "finedraw" (past "finedrew",
+  participle "finedrawn"), "dispread" (unchanged, as "spread") and "re-equip"
+  ("re-equiped" → "re-equipped"). The new forms lemmatize back to their verbs,
+  and `verb_readings` no longer reads the old regular spellings
+  ("fistfighted", "dispreaded") as their past.
+- The three hyphenated verbs that end in a particle inflected the particle.
+  They now inflect their first element and keep the hyphen, as their spaced
+  spellings do in a phrase ("log in" → "logs in", "logged in"): "log-in"
+  ("log-ins" → "logs-in", "log-ined" → "logged-in"), "matt-up" ("matts-up",
+  "matted-up") and "white-out" ("whites-out", "whited-out"). The new forms
+  are rows of `VERB_EXTRA_FORMS`; `THIRD_PERSON` may now name such a row
+  where WordNet has no form. The closed spelling "whiteout" keeps
+  "whiteouts" and "whiteouted".
+
+### Host storage compatibility
+
+- Affected seam: the output of `singularize`, `lemmatize`, `lemmas`,
+  `lemmas_for`, `is_noun`, `third_person_singular`, `past_tense`,
+  `past_participle`, `past_tense_forms`, `past_participle_forms` and
+  `verb_readings`, of their `_phrase` variants (`singularize_phrase`,
+  `third_person_singular_phrase`, `past_tense_phrase`,
+  `past_participle_phrase`) and of the `Inflector` methods of the same names,
+  for the added and removed words and the fixed verbs above. The crate has no
+  storage of its own, so the change is host-visible.
+- Old and new behaviour: `singularize("chatbots")` was "chatbots", now
+  "chatbot"; `singularize("troponomies")` was "troponomy", now unchanged;
+  `past_tense("reacquaint")` was "reacquaint", now "reacquainted";
+  `past_tense("air-drop")` was "air-droped", now "air-dropped";
+  `past_tense("fistfight")` was "fistfighted", now "fistfought";
+  `past_tense_phrase("re-equip the team")` was "re-equiped the team", now
+  "re-equipped the team"; `third_person_singular("log-in")` was "log-ins",
+  now "logs-in"; `past_tense("log-in")` was "log-ined", now "logged-in";
+  `verb_readings("log-ins")` named "log-in" and is now empty;
+  `past_tense("mog")` was "mog" (unknown verb), now "mogged".
+- A host that stored a value derived from one of these inputs must re-derive
+  it. A host migration is required only for hosts that persisted outputs for
+  the words listed above; for all other inputs the outputs are unchanged.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added

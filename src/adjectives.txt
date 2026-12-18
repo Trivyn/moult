@@ -2201,6 +2201,7 @@ beltlike
 bemused
 bendable
 bended
+bendy
 benedictive
 benedictory
 benefic
@@ -5071,6 +5072,7 @@ dermic
 derogative
 derogatory
 derp
+derpy
 descendant
 descendent
 descending
@@ -7296,6 +7298,7 @@ fulminant
 fulsome
 fumbling
 fumed
+fun
 functional
 functioning
 fundamental
@@ -7912,6 +7915,7 @@ handwoven
 handwritten
 handy
 hangdog
+hangry
 haphazard
 hapless
 haploid
@@ -14028,6 +14032,7 @@ reasonless
 reassured
 reassuring
 rebarbative
+rebel
 rebellious
 reborn
 recalcitrant
@@ -20081,6 +20086,7 @@ wobbling
 wobbly
 woebegone
 woeful
+woke
 wolf-sized
 wolfish
 wolflike

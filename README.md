@@ -213,9 +213,12 @@ Most verbs take `-s`. Consonant + `y` becomes `-ies`; `s`, `x`, `z`, `ch` and
 "do", "echo", "veto"); others take `-s` ("demo", "solo"). The listed
 exceptions are "be" → "is", "have" → "has", and the doubled forms
 "degas" → "degasses", "gas" → "gasses", "nonplus" → "nonplusses",
-"quiz" → "quizzes" and "whiz" → "whizzes". Modals (can, could, may, might,
-must, ought, shall, should, will, would) stay unchanged; need and dare are
-ordinary verbs here.
+"quiz" → "quizzes" and "whiz" → "whizzes". The hyphenated verbs that end in a
+particle inflect their first element, as "log in" does in a phrase:
+"log-in" → "logs-in" (past "logged-in"), "matt-up" → "matts-up" and
+"white-out" → "whites-out". Modals (can, could, may, might, must, ought,
+shall, should, will, would) stay unchanged; need and dare are ordinary verbs
+here.
 
 ```rust
 assert_eq!(moult::third_person_singular("carry"), "carries");
@@ -401,7 +404,7 @@ lemmatization, and the past functions another 0.02 MB.
 ## Data
 
 The tables in `src/data.rs` are generated from the Open English WordNet
-2025 release pinned in [`data/MANIFEST.toml`](data/MANIFEST.toml), by URL and
+2026 release pinned in [`data/MANIFEST.toml`](data/MANIFEST.toml), by URL and
 SHA-256, and committed. The generator refuses to write the tables if the
 download does not match the pinned hash. Moving to a later release is a
 deliberate change, made separately from other work. `src/others.txt` lists the

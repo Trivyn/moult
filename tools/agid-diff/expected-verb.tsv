@@ -139,8 +139,7 @@ disincarnated	disincarnate	past+pastpart	past(v)+pastpart(v)	agid-variant
 disincarnateed	disincarnate	past+pastpart	past(v)+pastpart(v)	agid-variant
 disinvolved	disinvolve	past+pastpart	past(v)+pastpart(v)	agid-variant
 disinvolveed	disinvolve	past+pastpart	past(v)+pastpart(v)	agid-variant
-dispreadded	dispread	past+pastpart	past(v)+pastpart(v)	agid-variant
-dispreaded	dispread	past+pastpart	past(v)+pastpart(v)	agid-variant
+dispread	dispread	past+pastpart	-	extra-past
 disunified	disunify	past+pastpart	past(v)+pastpart(v)	agid-variant
 doted	dot	past+pastpart	past(v)+pastpart(v)	agid-variant
 drank	drink	past	past+pastpart	missing-participle
@@ -160,9 +159,9 @@ falconed	falcon	past+pastpart	past(v)+pastpart(v)	agid-variant
 falconned	falcon	past+pastpart	past(v)+pastpart(v)	agid-variant
 fated	fat	past+pastpart	past(v)+pastpart(v)	agid-variant
 fined	fin	past+pastpart	past(v)+pastpart(v)	agid-variant
-finedrawed	finedraw	past+pastpart	past(v)	extra-participle
-finedrawwed	finedraw	past+pastpart	past(v)	extra-participle
-fistfighted	fistfight	past+pastpart	past(v)+pastpart(v)	agid-variant
+finedrawn	finedraw	pastpart	pastpart(v)	agid-variant
+finedrew	finedraw	past	past(v)	agid-variant
+fistfought	fistfight	past+pastpart	past(v)+pastpart(v)	agid-variant
 flied	fly	past+pastpart	past	extra-participle
 flited	flit	past+pastpart	past(v)+pastpart(v)	agid-variant
 flyfished	flyfish	past+pastpart	past(v)+pastpart(v)	agid-variant
@@ -312,7 +311,7 @@ preisolated	preisolate	past+pastpart	past(v)+pastpart(v)	agid-variant
 preisolateed	preisolate	past+pastpart	past(v)+pastpart(v)	agid-variant
 premissed	premiss	past+pastpart	past(v)+pastpart(v)	agid-variant
 primed	prim	past+pastpart	past(v)+pastpart(v)	agid-variant
-prizefighted	prizefight	past+pastpart	past(v)+pastpart(v)	agid-variant
+prizefought	prizefight	past+pastpart	past(v)+pastpart(v)	agid-variant
 purpurated	purpurate	past+pastpart	past(v)+pastpart(v)	agid-variant
 purpurateed	purpurate	past+pastpart	past(v)+pastpart(v)	agid-variant
 quicksteped	quickstep	past+pastpart	past(v)+pastpart(v)	agid-variant
@@ -369,8 +368,7 @@ severalizeed	severalize	past+pastpart	past(v)+pastpart(v)	agid-variant
 shamanized	shamanize	past+pastpart	past(v)+pastpart(v)	agid-variant
 shamanizeed	shamanize	past+pastpart	past(v)+pastpart(v)	agid-variant
 shamed	sham	past+pastpart	past(v)+pastpart(v)	agid-variant
-sharpshooted	sharpshoot	past+pastpart	past(v)+pastpart(v)	agid-variant
-sharpshootted	sharpshoot	past+pastpart	past(v)+pastpart(v)	agid-variant
+sharpshot	sharpshoot	past+pastpart	past(v)+pastpart(v)	agid-variant
 shewed	shew	past+pastpart	past	extra-participle
 shined	shin	past+pastpart	past(v)+pastpart(v)	agid-variant
 shitted	shit	past+pastpart	-	extra-past

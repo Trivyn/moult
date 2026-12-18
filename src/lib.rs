@@ -152,7 +152,11 @@
 //! 2. **Modals**, unchanged: can, could, may, might, must, ought, shall,
 //!    should, will and would. Need and dare are ordinary verbs here.
 //! 3. **Listed forms**: be → is, degas → degasses, gas → gasses, have → has,
-//!    nonplus → nonplusses, quiz → quizzes and whiz → whizzes.
+//!    nonplus → nonplusses, quiz → quizzes and whiz → whizzes. The hyphenated
+//!    verbs that end in a particle inflect their first element, as their
+//!    spaced spellings do in a phrase: log-in → logs-in, matt-up → matts-up
+//!    and white-out → whites-out (and, in the past, "logged-in", "matted-up",
+//!    "whited-out").
 //! 4. **Known verb**: a WordNet verb or capitalised-only verb takes the suffix
 //!    rules. Consonant + `y` becomes `-ies` ("carry" → "carries"); `s`, `x`,
 //!    `z`, `ch` or `sh` takes `-es`; consonant + `o` takes `-es` only in a

@@ -165,6 +165,7 @@ athetoses	athetosis	athetoses	extra-rule
 atmoradiographs	atmoradiograph	atmoradiographs	data-version
 atopognoses	atopognosis	atopognoses	extra-rule
 ats	ats	at	min-stem
+audiobooks	audiobook	audiobooks	data-version
 aunties	auntie	aunty	policy-choice
 aus	aus	au	min-stem
 auspices	auspices	auspex	policy-choice
@@ -207,6 +208,7 @@ bazillions	bazillion	bazillions	data-version
 bbs	bbs	bb	min-stem
 beadswomen	beadswoman	beadswomen	extra-rule
 beanies	beanie	beany	policy-choice
+beanpoles	beanpole	beanpoles	data-version
 beardednesses	beardedness	beardednesses	data-version
 bedeswomen	bedeswoman	bedeswomen	extra-rule
 bedmates	bedmate	bedmates	data-version
@@ -237,6 +239,7 @@ bludgers	bludger	bludgers	data-version
 bluishnesses	bluishness	bluishnesses	data-version
 bms	bms	bm	min-stem
 boatwomen	boatwoman	boatwomen	extra-rule
+bobas	boba	bobas	data-version
 bogginesses	bogginess	bogginesses	data-version
 bogies	bogie	bogy	policy-choice
 bolsheviki	bolsheviki	bolshevik	fallback-other
@@ -286,6 +289,7 @@ candidiases	candidiasis	candidiases	extra-rule
 canvass	canvass	canvas	nltk-shortest-candidate
 capelets	capelet	capelets	data-version
 carbonators	carbonator	carbonators	data-version
+carnivorans	carnivoran	carnivorans	data-version
 carnivorousnesses	carnivorousness	carnivorousnesses	data-version
 caroli	caroli	carolus	fallback-other
 carpet-weavings	carpet-weaving	carpet-weavings	data-version
@@ -322,6 +326,8 @@ chargewomen	chargewoman	chargewomen	extra-rule
 charmen	charman	charmen	extra-rule
 chasidim	chasidim	chasid	names
 chasses	chasses	chasse	policy-choice
+chatbots	chatbot	chatbots	data-version
+chatterbots	chatterbot	chatterbots	data-version
 cheesings	cheesing	cheesings	data-version
 cheiloschises	cheiloschisis	cheiloschises	extra-rule
 cheiloscopies	cheiloscopy	cheiloscopies	data-version
@@ -544,10 +550,12 @@ dynamics	dynamics	dynamic	invariant
 dysfunctionalities	dysfunctionality	dysfunctionalities	data-version
 dysgeneses	dysgenesis	dysgeneses	extra-rule
 dyslexics	dyslexic	dyslexics	data-version
+e-books	e-book	e-books	data-version
 e-consultings	e-consulting	e-consultings	data-version
 earcuffs	earcuff	earcuffs	data-version
 earthwomen	earthwoman	earthwomen	extra-rule
 eases	ease	eas	nltk-morphy-quirk
+ebooks	ebook	ebooks	data-version
 eccyeses	eccyesis	eccyeses	extra-rule
 ecdysteroids	ecdysteroid	ecdysteroids	data-version
 eceses	ecesis	eceses	extra-rule
@@ -1549,6 +1557,7 @@ ranunculi	ranunculi	ranunculus	fallback-other
 ras	ras	ra	names
 raspinesses	raspiness	raspinesses	data-version
 raves	rave	raf	nltk-morphy-quirk
+reanimations	reanimation	reanimations	data-version
 rectilinearities	rectilinearity	rectilinearities	data-version
 reddishnesses	reddishness	reddishnesses	data-version
 reeves	reeve	reef	policy-choice
@@ -1581,6 +1590,7 @@ rickettsioses	rickettsiosis	rickettsioses	extra-rule
 riflers	rifler	riflers	data-version
 riflewomen	riflewoman	riflewomen	extra-rule
 rijsttafels	rijsttafel	rijsttafels	data-version
+rizzes	rizz	rizzes	data-version
 roadwomen	roadwoman	roadwomen	extra-rule
 robocalls	robocall	robocalls	data-version
 roomies	roomie	roomy	policy-choice

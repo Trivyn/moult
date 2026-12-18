@@ -211,7 +211,7 @@ def main():
         # 7. min-stem: moult never outputs fewer than 3 characters.
         if len(m) < 3 or len(n) < 3:
             return "min-stem"
-        # 8. data-version: membership differs between OEWN 2025 and PWN 3.0
+        # 8. data-version: membership differs between OEWN 2026 and PWN 3.0
         #    for the word or either answer.
         if (w in nouns) != (w in pwn) or (m in nouns) != (m in pwn) or (n in nouns) != (n in pwn):
             # NLTK answering with a name only PWN writes with capitals is a morphy artefact.
@@ -318,7 +318,7 @@ def main():
 
 
 LEMMA_BUCKET_ORDER = ["capitalised", "curated", "data-version", "order", "min-stem", "nltk-exception",
-                      "extra-rule", "bug"]
+                      "extra-rule", "extra-form", "bug"]
 
 
 def naive_forms(lemma, pos):
@@ -395,6 +395,7 @@ def lemma_diff(wn, lem, dict_words):
     choice = {}
     for f, p, l in re.findall(r'\("([^"]+)", PartOfSpeech::(\w+), "([^"]+)"\)', rust_block_any(pol, "LEMMA_CHOICE")):
         choice[(f, p)] = l
+    extra_forms = set(re.findall(r'\("([^"]+)", "([^"]+)", \w+\)', rust_block_any(pol, "VERB_EXTRA_FORMS")))
     vf, af, nv, na = lemma_words(wn, verbs, adjs)
     srcs = [verbs, adjs, vf, af, sorted(nv), sorted(na), dict_words]
     allw = set()
@@ -450,6 +451,11 @@ def lemma_diff(wn, lem, dict_words):
         #    anything else is unexplained and stays in bug.
         if n == w and m != w and extra_rule_shape(w, m, pos):
             return "extra-rule"
+        # 8. extra-form: VERB_EXTRA_FORMS lists the word as a form of moult's
+        #    answer, a spelling that neither WordNet's forms nor the suffix
+        #    rules reach, and NLTK keeps the word.
+        if pos == "v" and n == w and (w, m) in extra_forms:
+            return "extra-form"
         return "bug"
 
     rows = []
@@ -480,11 +486,12 @@ def lemma_tsv(rows, dict_sha):
 LEMMA_JUSTIFY = {
     "capitalised": "One of the word, moult's answer or NLTK's answer is a lemma written only with capitals (\"french\", \"irish\", \"romance\" as a name). moult knows such a lemma and lists it for itself, but no suffix rule ever reaches it; NLTK lower-cases its index and strips freely.",
     "curated": "The form is in LEMMA_CHOICE (src/policy.rs): a form with more than one reading where the crate states the answer (\"appalled\" -> \"appall\", \"fell\" -> \"fall\", \"outer\" -> \"outer\", \"best\" -> \"good\"). NLTK has no such choice and takes the shortest candidate or its exception list.",
-    "data-version": "The word or an answer is a lemma in only one dictionary: Open English WordNet 2025 (moult) versus Princeton WordNet 3.0 (NLTK). Mostly rule results on words only OEWN has (\"twerk\", \"favorite\"), or the reverse. Neither is wrong; the dictionaries differ.",
+    "data-version": "The word or an answer is a lemma in only one dictionary: Open English WordNet 2026 (moult) versus Princeton WordNet 3.0 (NLTK). Mostly rule results on words only OEWN has (\"twerk\", \"favorite\"), or the reverse. Neither is wrong; the dictionaries differ.",
     "order": "Both answers are lemmas of the word (moult lists NLTK's among its candidates, or both are PWN lemmas and NLTK's is shorter). NLTK returns the shortest of morphy's lemmas (\"hating\" -> \"hat\"); moult follows its stated order, the -e restoring rule before the bare stem (\"hating\" -> \"hate\"), and a word that is itself a lemma before a shorter stem (\"canvass\").",
     "min-stem": "NLTK reaches a lemma of one or two characters through a rule (\"98est\" -> \"98\", \"cest\" -> \"c\"); moult's adjective rules never emit fewer than three characters. These are spurious readings of non-words.",
     "nltk-exception": "The word is on NLTK's exception list for that part of speech (many adjectives map to themselves, e.g. \"archer\"), which stops morphy applying its rules, while moult's rules find a lemma of at least three characters (\"co-opted\" -> \"co-opt\", \"archer\" -> \"arch\"). The exception-list entry is the evidence; a shorter answer is not accepted here and lands in bug. The differences are in moult's favour in the sense that the stem is a lemma of the part of speech.",
     "extra-rule": "moult's rules that morphy lacks find a lemma and NLTK finds none: -ied (\"autopsied\" -> \"autopsy\"), -ying (\"retying\" -> \"retie\"), a doubled final consonant (\"stopped\" -> \"stop\", \"bigger\" -> \"big\"), and -ier / -iest for adjectives (\"happier\" -> \"happy\"). Most rows are adjectives because the word list holds the naive -ier / -iest of every -y adjective, many of them non-words (\"accessarier\"): the rule is checked against the dictionary, the generator is not.",
+    "extra-form": "The word is in VERB_EXTRA_FORMS (src/policy.rs) as a form of moult's answer: a policy-listed verb form that neither WordNet's form list nor the suffix rules reach (\"alit\" -> \"alight\", \"shorn\" -> \"shear\", \"custom-made\" -> \"custom-make\"). NLTK has no such list and keeps the word.",
 }
 
 
@@ -509,7 +516,7 @@ def render_lemma(rows, info, dict_sha):
         v = sum(1 for r in by.get(b, []) if r[1] == "v")
         md.append("| %s | %d | %d | %d |" % (b, v, len(by.get(b, [])) - v, len(by.get(b, []))))
     md.append("")
-    md.append("The rules apply in this order (`bucket()` in `lemma_diff`): capitalised, curated, data-version, order, min-stem, nltk-exception, extra-rule; the first match wins and `bug` is the residue.\n")
+    md.append("The rules apply in this order (`bucket()` in `lemma_diff`): capitalised, curated, data-version, order, min-stem, nltk-exception, extra-rule, extra-form; the first match wins and `bug` is the residue.\n")
     rng = random.Random(0)
     for b in order:
         if b == "bug":
@@ -674,7 +681,7 @@ JUSTIFY = {
     "policy-choice": "A word with more than one reading where the crate states a policy: SINGULAR_CHOICE (\"leaves\" -> \"leaf\", \"cookies\" -> \"cookie\"), MAN_REGULAR nouns (\"human\" is not a -man plural), and the checked -men/-man and -ses/-sis rules NLTK does not have. NLTK has no such choice and takes the shortest candidate.",
     "names": "Words in moult's names list that are not common nouns. moult treats them as already singular names; NLTK has no name list and may strip a final s.",
     "min-stem": "moult refuses a rule output shorter than three characters (\"as\" is not the plural of \"a\"); NLTK has no such floor.",
-    "data-version": "(Compared against common lower-case lemmas only; capitalised PWN lemmas are tracked separately.) One side's answer exists only in one dictionary: Open English WordNet 2025 (moult) versus Princeton WordNet 3.0 (NLTK). Neither is wrong; the dictionaries differ.",
+    "data-version": "(Compared against common lower-case lemmas only; capitalised PWN lemmas are tracked separately.) One side's answer exists only in one dictionary: Open English WordNet 2026 (moult) versus Princeton WordNet 3.0 (NLTK). Neither is wrong; the dictionaries differ.",
     "class-A-strip-wins": "The word is itself an OEWN noun but is also the regular plural of another noun (\"glasses\"-style ambiguity); moult strips when the stripped form is a noun, by the crate's resolution order, NLTK keeps the word.",
     "nltk-shortest-candidate": "The word is a noun and moult keeps it, but its stripped form is also a noun and NLTK's lemmatize() returns the shortest candidate. moult only strips through checked rules after the curated lists; keeping a known word is the conservative result.",
     "fallback-ies": "Opt-in mode only. Unknown word ending in -ies after a consonant (and not -ities): moult's conservative unchecked rule gives -y; NLTK leaves unknown words unchanged. Right for regular plurals, wrong for the remaining Latin -ies singulars (see the triage list).",

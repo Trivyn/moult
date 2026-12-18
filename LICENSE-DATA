@@ -1,5 +1,5 @@
 The word tables compiled into this crate (src/data.rs) are derived from
-Open English WordNet, https://en-word.net/, edition 2025, by the Open English
+Open English WordNet, https://en-word.net/, edition 2026, by the Open English
 WordNet project (https://github.com/globalwordnet/english-wordnet).
 
 Open English WordNet is licensed under the Creative Commons Attribution 4.0

@@ -725,7 +725,7 @@ deprecatively
 depressingly
 derisively
 derisorily
-derp
+derpily
 descriptively
 deservedly
 designedly
@@ -3256,6 +3256,7 @@ thereof
 thereon
 thereto
 theretofore
+thereunder
 therewith
 therewithal
 thermally

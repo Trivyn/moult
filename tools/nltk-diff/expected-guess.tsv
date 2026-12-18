@@ -198,6 +198,7 @@ atmoradiographs	atmoradiograph	atmoradiographs	data-version
 atopognoses	atopognosis	atopognoses	extra-rule
 atrebates	atrebate	atrebates	fallback-s-after-e
 ats	ats	at	min-stem
+audiobooks	audiobook	audiobooks	data-version
 aunties	auntie	aunty	policy-choice
 aus	aus	au	min-stem
 ausones	ausone	ausones	fallback-s-after-e
@@ -249,6 +250,7 @@ bazillions	bazillion	bazillions	data-version
 bbs	bbs	bb	min-stem
 beadswomen	beadswoman	beadswomen	extra-rule
 beanies	beanie	beany	policy-choice
+beanpoles	beanpole	beanpoles	data-version
 beardednesses	beardedness	beardednesses	data-version
 beastlings	beastling	beastlings	fallback-s
 becomes	become	becomes	fallback-s-after-e
@@ -295,6 +297,7 @@ bluishnesses	bluishness	bluishnesses	data-version
 bms	bms	bm	min-stem
 boatfalls	boatfall	boatfalls	fallback-s
 boatwomen	boatwoman	boatwomen	extra-rule
+bobas	boba	bobas	data-version
 bogginesses	bogginess	bogginesses	data-version
 bogies	bogie	bogy	policy-choice
 boilerworks	boilerwork	boilerworks	fallback-s
@@ -358,6 +361,7 @@ carbonators	carbonator	carbonators	data-version
 carlings	carling	carlings	fallback-s
 carloadings	carloading	carloadings	fallback-s
 carnifices	carnifice	carnifices	fallback-s-after-e
+carnivorans	carnivoran	carnivorans	data-version
 carnivorousnesses	carnivorousness	carnivorousnesses	data-version
 caroli	caroli	carolus	fallback-other
 carpet-weavings	carpet-weaving	carpet-weavings	data-version
@@ -402,6 +406,8 @@ charites	charite	charites	fallback-s-after-e
 charmen	charman	charmen	extra-rule
 chasidim	chasidim	chasid	names
 chasses	chasses	chasse	policy-choice
+chatbots	chatbot	chatbots	data-version
+chatterbots	chatterbot	chatterbots	data-version
 cheesings	cheesing	cheesings	data-version
 cheiloschises	cheiloschisis	cheiloschises	extra-rule
 cheiloscopies	cheiloscopy	cheiloscopies	data-version
@@ -649,10 +655,12 @@ dynamics	dynamics	dynamic	invariant
 dysfunctionalities	dysfunctionality	dysfunctionalities	data-version
 dysgeneses	dysgenesis	dysgeneses	extra-rule
 dyslexics	dyslexic	dyslexics	data-version
+e-books	e-book	e-books	data-version
 e-consultings	e-consulting	e-consultings	data-version
 earcuffs	earcuff	earcuffs	data-version
 earthwomen	earthwoman	earthwomen	extra-rule
 eases	ease	eas	nltk-morphy-quirk
+ebooks	ebook	ebooks	data-version
 eccyeses	eccyesis	eccyeses	extra-rule
 ecdysteroids	ecdysteroid	ecdysteroids	data-version
 eceses	ecesis	eceses	extra-rule
@@ -1821,6 +1829,7 @@ raspinesses	raspiness	raspinesses	data-version
 rattlebones	rattlebone	rattlebones	fallback-s-after-e
 raves	rave	raf	nltk-morphy-quirk
 rawbones	rawbone	rawbones	fallback-s-after-e
+reanimations	reanimation	reanimations	data-version
 rectilinearities	rectilinearity	rectilinearities	data-version
 reddishnesses	reddishness	reddishnesses	data-version
 redknees	redknee	redknees	fallback-s-after-e
@@ -1856,6 +1865,7 @@ riddlings	riddling	riddlings	fallback-s
 riflers	rifler	riflers	data-version
 riflewomen	riflewoman	riflewomen	extra-rule
 rijsttafels	rijsttafel	rijsttafels	data-version
+rizzes	rizz	rizzes	data-version
 roadwomen	roadwoman	roadwomen	extra-rule
 robocalls	robocall	robocalls	data-version
 romanes	romane	romanes	fallback-s-after-e

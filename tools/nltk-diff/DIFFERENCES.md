@@ -33,12 +33,12 @@ section lists the same buckets plus the `fallback-*` ones.
 
 | source | words |
 |---|---|
-| src/nouns.txt | 44543 |
-| moult plural of each noun (unique) | 43966 |
+| src/nouns.txt | 44552 |
+| moult plural of each noun (unique) | 43975 |
 | FORM_TO_LEMMA forms | 1355 |
 | /usr/share/dict/words, lower-cased (sha256 `be41ad97963bf8dabedd5871d5d691596175269d540956b0f9965a885c2bbab9`) | 234456 |
-| union | 287329 |
-| union, lower-case words compared | 287329 |
+| union | 287345 |
+| union, lower-case words compared | 287345 |
 
 The committed expected.tsv and expected-guess.tsv were produced on macOS's `/usr/share/dict/words` (sha256 `be41ad97963bf8dabedd5871d5d691596175269d540956b0f9965a885c2bbab9`). `--check` refuses, with a message, when that file is absent or its hash differs, rather than comparing a different word set.
 
@@ -46,7 +46,7 @@ The committed expected.tsv and expected-guess.tsv were produced on macOS's `/usr
 
 The default mode is the guarantee: `singularize` never guesses, so a word that no dictionary-checked step resolves is unchanged. The `fallback-*` buckets can then hold only rows where NLTK moves a word moult leaves alone.
 
-NLTK 3.9.2, WordNet 3.0. Agreement: 285319 / 287329 = 99.30%. Disagreements: 2010.
+NLTK 3.9.2, WordNet 3.0. Agreement: 285325 / 287345 = 99.30%. Disagreements: 2020.
 
 | bucket | count |
 |---|---|
@@ -56,7 +56,7 @@ NLTK 3.9.2, WordNet 3.0. Agreement: 285319 / 287329 = 99.30%. Disagreements: 201
 | names | 22 |
 | extra-rule | 582 |
 | min-stem | 91 |
-| data-version | 1026 |
+| data-version | 1036 |
 | nltk-shortest-candidate | 8 |
 | nltk-exception-only | 22 |
 | fallback-other | 61 |
@@ -165,22 +165,22 @@ moult refuses a rule output shorter than three characters ("as" is not the plura
 | pus | pus | pu |
 | yrs | yrs | yr |
 
-#### data-version (1026)
+#### data-version (1036)
 
-(Compared against common lower-case lemmas only; capitalised PWN lemmas are tracked separately.) One side's answer exists only in one dictionary: Open English WordNet 2025 (moult) versus Princeton WordNet 3.0 (NLTK). Neither is wrong; the dictionaries differ.
+(Compared against common lower-case lemmas only; capitalised PWN lemmas are tracked separately.) One side's answer exists only in one dictionary: Open English WordNet 2026 (moult) versus Princeton WordNet 3.0 (NLTK). Neither is wrong; the dictionaries differ.
 
 | word | moult | nltk |
 |---|---|---|
-| coquets | coquet | coquets |
-| devilishnesses | devilishness | devilishnesses |
-| ell-wands | ell-wand | ell-wands |
-| hornworks | hornwork | hornworks |
-| monometallisms | monometallism | monometallisms |
-| more-movers | more-mover | more-movers |
-| neobaroques | neobaroque | neobaroques |
-| orographs | orograph | orographs |
-| pasteurisers | pasteuriser | pasteurisers |
-| woodrats | woodrat | woodrats |
+| concertinists | concertinist | concertinists |
+| deoxycytidylates | deoxycytidylate | deoxycytidylates |
+| e-consultings | e-consulting | e-consultings |
+| hole-in-ones | hole-in-one | hole-in-ones |
+| misleadingnesses | misleadingness | misleadingnesses |
+| monoideisms | monoideism | monoideisms |
+| napoleonianas | napoleoniana | napoleonianas |
+| ombudspersons | ombudsperson | ombudspersons |
+| parabolographs | parabolograph | parabolographs |
+| watertightnesses | watertightness | watertightnesses |
 
 #### nltk-shortest-candidate (8)
 
@@ -268,7 +268,7 @@ Unexplained residue: every row, none judged intentional. The ordered rules are b
 
 The same comparison with the unknown-word fallback on (`cargo xtask-inflect --guess`; rows in `expected-guess.tsv`). Every row that differs from the default mode is a word the fallback changed. These are best-effort guesses for words WordNet lacks, and the suspected defects below are the known residual of the opt-in.
 
-NLTK 3.9.2, WordNet 3.0. Agreement: 284961 / 287329 = 99.18%. Disagreements: 2368.
+NLTK 3.9.2, WordNet 3.0. Agreement: 284967 / 287345 = 99.17%. Disagreements: 2378.
 
 | bucket | count |
 |---|---|
@@ -278,7 +278,7 @@ NLTK 3.9.2, WordNet 3.0. Agreement: 284961 / 287329 = 99.18%. Disagreements: 236
 | names | 22 |
 | extra-rule | 582 |
 | min-stem | 89 |
-| data-version | 1026 |
+| data-version | 1036 |
 | nltk-shortest-candidate | 8 |
 | fallback-ies | 2 |
 | fallback-es | 4 |
@@ -379,20 +379,20 @@ NLTK 3.9.2, WordNet 3.0. Agreement: 284961 / 287329 = 99.18%. Disagreements: 236
 | pis | pis | pi |
 | rus | rus | ru |
 
-#### data-version (1026)
+#### data-version (1036)
 
 | word | moult | nltk |
 |---|---|---|
-| devilishnesses | devilishness | devilishnesses |
-| ell-wands | ell-wand | ell-wands |
-| hornworks | hornwork | hornworks |
-| monometallisms | monometallism | monometallisms |
-| more-movers | more-mover | more-movers |
-| neobaroques | neobaroque | neobaroques |
-| orographs | orograph | orographs |
-| pasteurisers | pasteuriser | pasteurisers |
-| teratons | teraton | teratons |
-| woodrats | woodrat | woodrats |
+| deoxycytidylates | deoxycytidylate | deoxycytidylates |
+| e-consultings | e-consulting | e-consultings |
+| hole-in-ones | hole-in-one | hole-in-ones |
+| misleadingnesses | misleadingness | misleadingnesses |
+| monoideisms | monoideism | monoideisms |
+| napoleonianas | napoleoniana | napoleonianas |
+| ombudspersons | ombudsperson | ombudspersons |
+| parabolographs | parabolograph | parabolographs |
+| syllogistics | syllogistic | syllogistics |
+| watertightnesses | watertightness | watertightnesses |
 
 #### nltk-shortest-candidate (8)
 
@@ -585,31 +585,32 @@ moult's `lemmatize(w, Verb)` and `lemmatize(w, Adjective)` (`cargo xtask-inflect
 
 | source | words |
 |---|---|
-| src/verbs.txt | 8728 |
-| src/adjectives.txt | 20318 |
+| src/verbs.txt | 8734 |
+| src/adjectives.txt | 20324 |
 | VERB_FORMS forms | 1863 |
 | ADJECTIVE_FORMS forms | 1190 |
-| naive inflections of each verb lemma (-s/-es, -ed, -ing) | 35064 |
-| naive inflections of each adjective lemma (-er, -est) | 50654 |
+| naive inflections of each verb lemma (-s/-es, -ed, -ing) | 35084 |
+| naive inflections of each adjective lemma (-er, -est) | 50676 |
 | /usr/share/dict/words, lower-cased | 234456 |
-| union, lower-case words compared | 322313 |
+| union, lower-case words compared | 322357 |
 
 The naive inflections add the regular -s/-es, -ed, -ing (and -er, -est) forms of every lemma, dropping a final e, changing y to i, and doubling the final consonant of a one-syllable consonant-vowel-consonant stem. Many are non-words; they probe rule behaviour, not usage. The word list includes `/usr/share/dict/words` (sha256 `be41ad97963bf8dabedd5871d5d691596175269d540956b0f9965a885c2bbab9`), recorded in `expected-lemma.tsv` as for the noun modes.
 
-Agreement: 641312 / 644626 = 99.49% of word and part-of-speech pairs. Disagreements: 3314 (verbs 637, adjectives 2677).
+Agreement: 641341 / 644714 = 99.48% of word and part-of-speech pairs. Disagreements: 3373 (verbs 673, adjectives 2700).
 
 | bucket | verbs | adjectives | total |
 |---|---|---|---|
 | capitalised | 3 | 9 | 12 |
 | curated | 28 | 4 | 32 |
-| data-version | 224 | 256 | 480 |
+| data-version | 243 | 279 | 522 |
 | order | 237 | 46 | 283 |
 | min-stem | 0 | 268 | 268 |
 | nltk-exception | 9 | 111 | 120 |
 | extra-rule | 136 | 1983 | 2119 |
+| extra-form | 17 | 0 | 17 |
 | bug | 0 | 0 | 0 |
 
-The rules apply in this order (`bucket()` in `lemma_diff`): capitalised, curated, data-version, order, min-stem, nltk-exception, extra-rule; the first match wins and `bug` is the residue.
+The rules apply in this order (`bucket()` in `lemma_diff`): capitalised, curated, data-version, order, min-stem, nltk-exception, extra-rule, extra-form; the first match wins and `bug` is the residue.
 
 #### capitalised (12)
 
@@ -645,22 +646,22 @@ The form is in LEMMA_CHOICE (src/policy.rs): a form with more than one reading w
 | lesser | a | lesser | less |
 | slew | v | slay | slew |
 
-#### data-version (480)
+#### data-version (522)
 
-The word or an answer is a lemma in only one dictionary: Open English WordNet 2025 (moult) versus Princeton WordNet 3.0 (NLTK). Mostly rule results on words only OEWN has ("twerk", "favorite"), or the reverse. Neither is wrong; the dictionaries differ.
+The word or an answer is a lemma in only one dictionary: Open English WordNet 2026 (moult) versus Princeton WordNet 3.0 (NLTK). Mostly rule results on words only OEWN has ("twerk", "favorite"), or the reverse. Neither is wrong; the dictionaries differ.
 
 | word | pos | moult | nltk |
 |---|---|---|---|
-| cellulosicest | a | cellulosic | cellulosicest |
-| chokingest | a | choking | chokingest |
-| cumswallowed | v | cumswallow | cumswallowed |
-| flappier | a | flappy | flappier |
-| re-elects | v | re-elect | re-elects |
-| snapchating | v | snapchat | snapchating |
-| spirallingest | a | spiralling | spirallingest |
-| unasked-forer | a | unasked-for | unasked-forer |
-| veganer | a | vegan | veganer |
-| veganest | a | vegan | veganest |
+| cringeyer | a | cringey | cringeyer |
+| dual-purposest | a | dual-purpose | dual-purposest |
+| dual-useest | a | dual-use | dual-useest |
+| favorited | v | favorite | favorited |
+| pro-rapeer | a | pro-rape | pro-rapeer |
+| pshaws | v | pshaw | pshaws |
+| re-electing | v | re-elect | re-electing |
+| retaliativeer | a | retaliative | retaliativeer |
+| transphobicer | a | transphobic | transphobicer |
+| upcycled | v | upcycle | upcycled |
 
 #### order (283)
 
@@ -668,15 +669,15 @@ Both answers are lemmas of the word (moult lists NLTK's among its candidates, or
 
 | word | pos | moult | nltk |
 |---|---|---|---|
-| coning | v | cone | con |
+| axing | v | axe | ax |
+| caned | v | cane | can |
+| cones | v | cone | con |
 | jibed | v | jibe | jib |
-| plated | v | plate | plat |
-| premieres | v | premiere | premier |
-| raping | v | rape | rap |
-| slopes | v | slope | slop |
+| modernest | a | moderne | modern |
 | sniping | v | snipe | snip |
-| striped | v | stripe | strip |
 | stymied | v | stymy | stymie |
+| urbaner | a | urbane | urban |
+| wined | v | wine | win |
 | wining | v | wine | win |
 
 #### min-stem (268)
@@ -686,15 +687,15 @@ NLTK reaches a lemma of one or two characters through a rule ("98est" -> "98", "
 | word | pos | moult | nltk |
 |---|---|---|---|
 | 0er | a | 0er | 0 |
-| 12est | a | 12est | 12 |
-| 23est | a | 23est | 23 |
-| 2est | a | 2est | 2 |
+| 24er | a | 24er | 24 |
+| 52est | a | 52est | 52 |
+| 5est | a | 5est | 5 |
+| 64er | a | 64er | 64 |
 | 65er | a | 65er | 65 |
-| 69est | a | 69est | 69 |
+| 84er | a | 84er | 84 |
 | 86er | a | 86er | 86 |
 | cder | a | cder | cd |
 | upest | a | upest | up |
-| xxer | a | xxer | xx |
 
 #### nltk-exception (120)
 
@@ -702,16 +703,16 @@ The word is on NLTK's exception list for that part of speech (many adjectives ma
 
 | word | pos | moult | nltk |
 |---|---|---|---|
-| boner | a | bone | boner |
-| eastsider | a | eastside | eastsider |
-| first-stringer | a | first-string | first-stringer |
-| fore-and-after | a | fore-and-aft | fore-and-after |
-| left-hander | a | left-hand | left-hander |
-| paster | a | past | paster |
-| salter | a | salt | salter |
-| serer | a | sere | serer |
-| taxis | v | taxi | taxis |
-| trimer | a | trim | trimer |
+| bounder | a | bound | bounder |
+| buster | a | bust | buster |
+| cracker | a | crack | cracker |
+| leer | a | lee | leer |
+| multiplexer | a | multiplex | multiplexer |
+| oliver | a | olive | oliver |
+| owner | a | own | owner |
+| spreader | a | spread | spreader |
+| teenager | a | teenage | teenager |
+| wholesaler | a | wholesale | wholesaler |
 
 #### extra-rule (2119)
 
@@ -719,16 +720,33 @@ moult's rules that morphy lacks find a lemma and NLTK finds none: -ied ("autopsi
 
 | word | pos | moult | nltk |
 |---|---|---|---|
-| chylifactoriest | a | chylifactory | chylifactoriest |
-| complimentarier | a | complimentary | complimentarier |
+| compulsorier | a | compulsory | compulsorier |
 | cruddiest | a | cruddy | cruddiest |
-| evolutionariest | a | evolutionary | evolutionariest |
+| dextrorotariest | a | dextrorotary | dextrorotariest |
+| hying | v | hie | hying |
+| outdoorsiest | a | outdoorsy | outdoorsiest |
 | palpatorier | a | palpatory | palpatorier |
 | persnicketier | a | persnickety | persnicketier |
-| propitiatorier | a | propitiatory | propitiatorier |
-| touchy-feeliest | a | touchy-feely | touchy-feeliest |
+| refractorier | a | refractory | refractorier |
+| too-greediest | a | too-greedy | too-greediest |
 | user-friendlier | a | user-friendly | user-friendlier |
-| wobblier | a | wobbly | wobblier |
+
+#### extra-form (17)
+
+The word is in VERB_EXTRA_FORMS (src/policy.rs) as a form of moult's answer: a policy-listed verb form that neither WordNet's form list nor the suffix rules reach ("alit" -> "alight", "shorn" -> "shear", "custom-made" -> "custom-make"). NLTK has no such list and keeps the word.
+
+| word | pos | moult | nltk |
+|---|---|---|---|
+| alit | v | alight | alit |
+| custom-made | v | custom-make | custom-made |
+| disproven | v | disprove | disproven |
+| flash-frozen | v | flash-freeze | flash-frozen |
+| overfed | v | overfeed | overfed |
+| shorn | v | shear | shorn |
+| stricken | v | strike | stricken |
+| sunburnt | v | sunburn | sunburnt |
+| tailor-made | v | tailor-make | tailor-made |
+| unwoven | v | unweave | unwoven |
 
 #### bug (0)
 
