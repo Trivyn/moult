@@ -26,6 +26,10 @@ conservative guess (see [Unknown words](#unknown-words)).
 All of them return a `Cow<'_, str>`, borrowed when the word comes back
 unchanged, so the common case allocates nothing.
 
+An optional feature, `senses`, adds a WordNet word-sense and synonym lookup:
+the senses of a lemma, each with a stable id, a gloss and its member lemmas
+(see [Senses](#senses)).
+
 ## How it decides
 
 The resolution order is documented in the crate docs on
@@ -379,9 +383,78 @@ Caveats:
   generates them ("make" → "made"). Readings accept British spellings the
   generators do not produce ("travelled").
 
+## Senses
+
+The `senses` feature is off by default. Enable it in `Cargo.toml`:
+
+```toml
+moult = { version = "0.7", features = ["senses"] }
+```
+
+`senses(lemma)` lists the senses WordNet gives a lemma, and
+`senses_for(lemma, pos)` only those of one part of speech. A sense is a WordNet
+synset: an id, a part of speech, a gloss (WordNet's definition) and member
+lemmas, the synonyms that share the sense, including the lemma you looked up.
+
+```rust
+for sense in moult::senses("port").take(2) {
+    println!("{} {:?}: {}", sense.id(), sense.part_of_speech(), sense.gloss());
+    println!("    {}", sense.members().collect::<Vec<_>>().join(", "));
+}
+// oewn-08651532-n Noun: a place (seaport or airport) where people and merchandise can enter or leave a country
+//     port
+// oewn-07917065-n Noun: sweet dark-red dessert wine originally from Portugal
+//     port, port wine
+```
+
+"port" has 14 senses: 5 noun, 8 verb and 1 adjective. A synonym lookup checks
+the members of each sense, so the senses keep apart what a flat list of
+synonyms would mix.
+
+A sense id can be stored and resolved later with `sense`:
+
+```rust
+let id: moult::SynsetId = "oewn-06541210-n".parse()?;
+let sense = moult::sense(id).unwrap();
+assert_eq!(sense.members().collect::<Vec<_>>(), ["order", "purchase order"]);
+```
+
+What the lookup does and does not do:
+
+- The input is a lemma as WordNet writes it, matched whole and
+  case-insensitively. It may contain spaces: `senses("purchase order")` has one
+  sense, the one above, and `senses("Purchase ORDER")` gives the same. The
+  input is never split, trimmed, inflected or lemmatized. Input that is not a
+  WordNet lemma ("purchase orders", "zorbit") gives no senses; nothing is
+  guessed.
+- For inflected input, compose with the other functions:
+  `lemmas_for("orders", Noun)` and then `senses_for` for each candidate, or
+  `singularize_phrase("purchase orders")` and then `senses`.
+- Order: noun senses, then verb, adjective (WordNet's adjective satellites
+  count as adjectives) and adverb senses. Within a part of speech the order is
+  WordNet's own. It is not a ranking by frequency, and moult does not choose
+  between senses.
+- Members and glosses come back exactly as WordNet writes them, in WordNet's
+  case ("Department of State") and with multiword members ("purchase order")
+  intact.
+- The lookups are free functions and allocate nothing, except for input that
+  is not ASCII or is longer than 64 bytes. `Inflector` overrides do not apply.
+
+Ids are Open English WordNet synset ids, written `oewn-NNNNNNNN-p` where `p` is
+the part of speech. `moult::WORDNET_EDITION` names the pinned edition ("2026");
+store it beside an id. A new edition can remove an id, and then `sense` returns
+`None`. A kept synset can gain or lose members or have its gloss edited. Across
+the 2021 to 2026 editions no removed id was reused. Three of the four edition
+changes removed 24 to 39 ids each; the 2025 edition, which cut the vocabulary
+back, removed 13,134 of about 120,000. Each release that moves the pinned
+edition lists the removed ids in [CHANGELOG.md](CHANGELOG.md).
+
+Relations between synsets (hypernyms and the like), usage examples, similarity
+and choosing a sense are not part of it.
+
 ## Cost
 
-Measured for 0.6.0 with `cargo xtask size` (macOS arm64, rustc 1.98.1; numbers
+Measured for 0.7.0 with `cargo xtask size` (macOS arm64, rustc 1.98.1; numbers
 vary by target and toolchain):
 
 | Measure | Value |
@@ -390,16 +463,32 @@ vary by target and toolchain):
 | Same, with `lemmatize` and `lemmas` also linked | +1.11 MB |
 | Same, with `third_person_singular` and `verb_readings` also linked | +1.14 MB |
 | Same, with `past_tense`, `past_participle` and their `_forms` also linked | +1.16 MB |
+| Same, with the `senses` feature on and the lookup not called | +0.61 MB |
+| First row, with `senses` also linked (feature on; members, no glosses) | +7.48 MB |
+| Same, with `gloss()` also linked | +15.13 MB |
 | Clean build time, `-p moult`, debug | 0.5 s |
 | Clean build time, `-p moult`, release | 0.7 s |
-| `.crate` size | 424 KB |
-| Source size of `src/` | 1.2 MB |
+| Clean build time, `-p moult --features senses`, debug | 0.6 s |
+| Clean build time, `-p moult --features senses`, release | 0.9 s |
+| `.crate` size | 5.66 MB (56.6% of the crates.io 10 MB limit) |
+| Source size of `src/` | 15.67 MB |
 
-All tables are always compiled in, and the linker drops what a program does not
-call. A program using only the noun functions does not link the verb, adjective
-or adverb lemma tables: the noun-only cost is unchanged from 0.2.0.
+The word tables are always compiled in, and the linker drops what a program
+does not call. A program using only the noun functions does not link the verb,
+adjective or adverb lemma tables: the noun-only cost is unchanged from 0.2.0.
 `third_person_singular` and `verb_readings` add about 0.04 MB on top of
 lemmatization, and the past functions another 0.02 MB.
+
+With the `senses` feature off, the API, the binary size and the build time are
+those of the crate without it. The sense tables ship in the package whether or
+not the feature is on, so the `.crate` grows from 0.43 MB to 5.66 MB, 56.6% of
+the 10 MB crates.io limit. With the feature on, a program that calls `senses`,
+`senses_for` or `sense` pays 6.87 MB of binary for the index and member tables
+(+7.48 MB against +0.61 MB in the table), and 7.65 MB more once it calls
+`gloss()`, 14.51 MB in all. A program that enables
+the feature but never calls the lookup pays nothing, as the linker drops the
+tables: its binary is within 16 bytes of the same program built with the
+feature off.
 
 ## Data
 
@@ -410,6 +499,12 @@ download does not match the pinned hash. Moving to a later release is a
 deliberate change, made separately from other work. `src/others.txt` lists the
 words ending in `s` that WordNet lists only under parts of speech other than
 noun, such as verbs, adjectives and adverbs ("perhaps", "besides", "alas"), so the opt-in unknown-word guess leaves them alone.
+
+The sense lookup reads three more generated tables: `src/sense_index.txt`
+(each lower-cased lemma, spaces kept, with the ids of its synsets),
+`src/synsets.txt` (each synset id with its member lemmas) and `src/glosses.txt`
+(each synset id with its gloss). They come from the same pinned release, are
+committed, and ship in the package whether or not the `senses` feature is on.
 
 The verb tables `VERB_PARTS` (which forms a spelling moult already reaches can
 be: a WordNet verb form, a regular spelling such as "showed", or the lemma
@@ -433,8 +528,8 @@ The code is licensed under [Apache-2.0](LICENSE). That includes the curated
 policy lists in `src/policy.rs`, which are hand-written decisions and not
 WordNet data.
 
-The word tables are derived from Open English WordNet and are licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution, the
+The word tables and the sense tables are derived from Open English WordNet
+and are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution, the
 exact derivation, and the Princeton WordNet 3.0 notice are in
 [LICENSE-DATA](LICENSE-DATA).
 
@@ -461,8 +556,9 @@ prints a pointer to the alias and exits non-zero.
 
 CI runs `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`
 and `cargo test --workspace` (which includes the acceptance cases in
-`tests/cases.rs`). It also checks the packaged file list, builds and tests the
-crate on Rust 1.70, and runs the data check.
+`tests/cases.rs`), then clippy and the tests again with `--features senses`. It
+also checks the packaged file list and size, builds and tests the crate on
+Rust 1.70 (with and without `senses`), and runs the data check.
 
 The NLTK differential in `tools/nltk-diff/` compares moult with NLTK's
 WordNet lemmatizer on Princeton WordNet 3.0 (`--lemma` adds the verb, adjective

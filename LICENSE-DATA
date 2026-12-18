@@ -1,4 +1,5 @@
-The word tables compiled into this crate (src/data.rs) are derived from
+The word tables compiled into this crate (src/data.rs) and its sense tables
+(src/sense_index.txt, src/synsets.txt, src/glosses.txt) are derived from
 Open English WordNet, https://en-word.net/, edition 2026, by the Open English
 WordNet project (https://github.com/globalwordnet/english-wordnet).
 
@@ -6,8 +7,9 @@ Open English WordNet is licensed under the Creative Commons Attribution 4.0
 International License (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
 
 Changes made: the following were extracted from the WN-LMF XML release, and
-nothing else is used. Lemmas and forms are lower-cased, lemmas containing a
-space are dropped, and every list is sorted by byte order and de-duplicated.
+nothing else is used. In the word lists, lemmas and forms are lower-cased,
+lemmas containing a space are dropped, and every list is sorted by byte order
+and de-duplicated. The sense tables below keep lemmas containing a space.
 
 Nouns:
 - single-token noun lemmas written in lower case (src/nouns.txt);
@@ -32,6 +34,24 @@ Other parts of speech:
   pairs, one table per part of speech (VERB_FORMS, ADJECTIVE_FORMS and
   ADVERB_FORMS in src/data.rs), from which the pairs listed in LEMMA_EXCLUDED
   of src/policy.rs are removed.
+
+Senses (cargo feature `senses`):
+- src/sense_index.txt: one line for every lemma of any part of speech
+  (adjective satellites included), lower-cased with spaces kept: the lemma, a
+  tab, and the ids of the synsets of its senses, separated by spaces. Entries
+  that lower-case to the same spelling are merged: nouns first, then verbs,
+  adjectives and adverbs; within a part of speech the entry written exactly as
+  the line's lemma first, then the others by byte order. Each entry's senses
+  keep WordNet's order, and an id already on the line is not repeated. Lines
+  are sorted by the bytes of the lemma;
+- src/synsets.txt: one line for every synset: its id, a tab, and its member
+  lemmas exactly as WordNet writes them (spelling and case kept, spaces kept),
+  in WordNet's member order, separated by "|"; a repeated spelling is dropped;
+- src/glosses.txt: one line for every synset: its id, a tab, and the text of
+  its first definition, unchanged.
+
+Synset ids are WordNet's, written without the "oewn-" prefix. Usage examples,
+relations between synsets and all other synset data are not used.
 
 The hand-written policy lists in src/policy.rs, including LEMMA_CHOICE and
 LEMMA_EXCLUDED, are not WordNet data; they are crate source under the

@@ -57,3 +57,13 @@ Mirror of MOOSEDev Lesson records (the graph is canonical).
   `THIRD_PERSON` rows (D30).
 - **Origin:** measured during the 0.7.0 WordNet 2026 bump and its third review round (not a
   user correction).
+
+## A cargo feature moves a binary by a few bytes even when its code is dropped
+- **Pattern:** the probe built with `senses` on and unused was 16 bytes larger than the same
+  probe with it off, and a strict equality check in `cargo xtask size` failed. With one
+  codegen unit the code and data sections are the same size: the feature changes the crate
+  hash and so the codegen-unit split.
+- **Rule:** compare against a feature-off control probe with a name of the same length and a
+  small tolerance (`UNUSED_TOLERANCE`), not for equality. Keep code shared with the
+  feature-off build untouched (`lookup::find`); give gated code its own copy.
+- **Origin:** measured during the 0.7.0 senses work (not a user correction).

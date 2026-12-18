@@ -3,95 +3,158 @@
   <Lexicon id="mini" label="Mini test lexicon" language="en" email="nobody@example.invalid" license="https://example.invalid/" version="0" url="https://example.invalid/">
     <LexicalEntry id="e-lantern-n">
       <Lemma writtenForm="lantern" partOfSpeech="n"/>
-      <Sense id="lantern-1" synset="s1"/>
+      <Sense id="lantern-1" synset="oewn-00000001-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-ferry-n">
       <Lemma writtenForm="ferry" partOfSpeech="n"/>
-      <Sense id="ferry-1" synset="s2"/>
-      <Sense id="ferry-2" synset="s3"/>
+      <Sense id="ferry-1" synset="oewn-00000002-n"/>
+      <Sense id="ferry-2" synset="oewn-00000003-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-ferry-v">
       <Lemma writtenForm="ferry" partOfSpeech="v"/>
       <Form writtenForm="ferried"/>
-      <Sense id="ferry-v-1" synset="s4"/>
+      <Sense id="ferry-v-1" synset="oewn-00000004-v"/>
     </LexicalEntry>
     <LexicalEntry id="e-quill-v">
       <Lemma writtenForm="quillate" partOfSpeech="v"/>
-      <Sense id="quillate-1" synset="s5"/>
+      <Sense id="quillate-1" synset="oewn-00000005-v"/>
     </LexicalEntry>
     <LexicalEntry id="e-goose-n">
       <Lemma writtenForm="gander" partOfSpeech="n"/>
       <Form writtenForm="gandri"/>
       <Form writtenForm="ganders"/>
-      <Sense id="gander-1" synset="s6"/>
+      <Sense id="gander-1" synset="oewn-00000006-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-fellow-n">
       <Lemma writtenForm="fellow-traveler" partOfSpeech="n"/>
       <Form writtenForm="fellows-traveler"/>
-      <Sense id="ft-1" synset="s7"/>
+      <Sense id="ft-1" synset="oewn-00000007-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-ice-cream-n">
       <Lemma writtenForm="sorbet bar" partOfSpeech="n"/>
       <Form writtenForm="sorbet bars"/>
-      <Sense id="sb-1" synset="s8"/>
+      <Sense id="sb-1" synset="oewn-00000008-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-Zorland-n">
       <Lemma writtenForm="Zorland" partOfSpeech="n"/>
-      <Sense id="zorland-1" synset="s9"/>
+      <Sense id="zorland-1" synset="oewn-00000009-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-Pip-n">
       <Lemma writtenForm="Pip" partOfSpeech="n"/>
-      <Sense id="pip-cap" synset="s10"/>
+      <Sense id="pip-cap" synset="oewn-00000010-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-pip-n">
       <Lemma writtenForm="pip" partOfSpeech="n"/>
-      <Sense id="pip-1" synset="s11"/>
+      <Sense id="pip-1" synset="oewn-00000011-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-o-n">
       <Lemma writtenForm="o&apos;clock" partOfSpeech="n"/>
       <Form writtenForm="o&apos;clocks"/>
-      <Sense id="oc-1" synset="s12"/>
+      <Sense id="oc-1" synset="oewn-00000012-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-cafe-n">
       <Lemma writtenForm="café" partOfSpeech="n"/>
       <Form writtenForm="cafés"/>
-      <Sense id="cafe-1" synset="s13"/>
+      <Sense id="cafe-1" synset="oewn-00000008-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-ox-n">
       <Lemma writtenForm="yakk" partOfSpeech="n"/>
       <Form writtenForm="yakken"/>
-      <Sense id="yakk-1" synset="s14"/>
+      <Sense id="yakk-1" synset="oewn-00000014-n"/>
     </LexicalEntry>
     <LexicalEntry id="e-adj">
       <Lemma writtenForm="brisk" partOfSpeech="a"/>
-      <Sense id="brisk-1" synset="s15"/>
+      <Sense id="brisk-1" synset="oewn-00000015-s"/>
     </LexicalEntry>
     <LexicalEntry id="e-perhaps-r">
       <Lemma writtenForm="perhaps" partOfSpeech="r"/>
-      <Sense id="perhaps-1" synset="s16"/>
+      <Sense id="perhaps-1" synset="oewn-00000016-r"/>
     </LexicalEntry>
     <LexicalEntry id="e-pips-v">
       <Lemma writtenForm="pip" partOfSpeech="v"/>
-      <Sense id="pip-v-1" synset="s17"/>
+      <Sense id="pip-v-1" synset="oewn-00000017-v"/>
     </LexicalEntry>
     <LexicalEntry id="e-good-a">
       <Lemma writtenForm="good" partOfSpeech="a"/>
       <Form writtenForm="better"/>
-      <Sense id="good-1" synset="s18"/>
-      <Sense id="good-2" synset="s19"/>
+      <Sense id="good-1" synset="oewn-00000018-a"/>
+      <Sense id="good-2" synset="oewn-00000015-s"/>
     </LexicalEntry>
     <LexicalEntry id="e-drowsy-s">
       <Lemma writtenForm="drowsy" partOfSpeech="s"/>
-      <Sense id="drowsy-1" synset="s20"/>
+      <Sense id="drowsy-1" synset="oewn-00000020-s"/>
     </LexicalEntry>
     <LexicalEntry id="e-Gallic-a">
       <Lemma writtenForm="Gallic" partOfSpeech="a"/>
-      <Sense id="gallic-1" synset="s21"/>
+      <Sense id="gallic-1" synset="oewn-00000021-a"/>
     </LexicalEntry>
     <LexicalEntry id="e-well-r">
       <Lemma writtenForm="well" partOfSpeech="r"/>
       <Form writtenForm="better"/>
-      <Sense id="well-1" synset="s22"/>
+      <Sense id="well-1" synset="oewn-00000022-r"/>
     </LexicalEntry>
+    <Synset id="oewn-00000022-r" ili="" members="e-well-r" partOfSpeech="r">
+      <Definition>in a good or proper manner</Definition>
+    </Synset>
+    <Synset id="oewn-00000001-n" ili="" members="e-lantern-n" partOfSpeech="n">
+      <Definition>a light in a case that can be carried</Definition>
+      <Example>she lit the lantern</Example>
+    </Synset>
+    <Synset id="oewn-00000002-n" ili="" members="e-ferry-n" partOfSpeech="n">
+      <Definition>a boat that carries people over a river</Definition>
+      <Definition>the first definition is the one kept</Definition>
+    </Synset>
+    <Synset id="oewn-00000003-n" ili="" members="e-ferry-n" partOfSpeech="n">
+      <Definition>the place where such a boat lands</Definition>
+    </Synset>
+    <Synset id="oewn-00000004-v" ili="" members="e-ferry-v" partOfSpeech="v">
+      <Definition>carry over water by boat</Definition>
+      <SynsetRelation relType="hypernym" target="oewn-00000005-v"/>
+    </Synset>
+    <Synset id="oewn-00000005-v" ili="" members="e-quill-v" partOfSpeech="v">
+      <Definition>roll into small tubes</Definition>
+    </Synset>
+    <Synset id="oewn-00000006-n" ili="" members="e-goose-n" partOfSpeech="n">
+      <Definition>a male goose</Definition>
+    </Synset>
+    <Synset id="oewn-00000007-n" ili="" members="e-fellow-n" partOfSpeech="n">
+      <Definition>one who travels the same road</Definition>
+    </Synset>
+    <Synset id="oewn-00000008-n" ili="" members="e-ice-cream-n e-cafe-n" partOfSpeech="n">
+      <Definition>a small shop that serves ices &amp; coffee</Definition>
+    </Synset>
+    <Synset id="oewn-00000009-n" ili="" members="e-Zorland-n" partOfSpeech="n">
+      <Definition>an invented country</Definition>
+    </Synset>
+    <Synset id="oewn-00000010-n" ili="" members="e-Pip-n" partOfSpeech="n">
+      <Definition>a boy&apos;s name</Definition>
+    </Synset>
+    <Synset id="oewn-00000011-n" ili="" members="e-pip-n" partOfSpeech="n">
+      <Definition>a small hard seed</Definition>
+    </Synset>
+    <Synset id="oewn-00000012-n" ili="" members="e-o-n" partOfSpeech="n">
+      <Definition>by the clock</Definition>
+    </Synset>
+    <Synset id="oewn-00000014-n" ili="" members="e-ox-n" partOfSpeech="n">
+      <Definition>a long-haired ox</Definition>
+    </Synset>
+    <Synset id="oewn-00000015-s" ili="" members="e-good-a e-adj" partOfSpeech="s">
+      <Definition>quick and full of energy</Definition>
+    </Synset>
+    <Synset id="oewn-00000016-r" ili="" members="e-perhaps-r" partOfSpeech="r">
+      <Definition>by chance</Definition>
+    </Synset>
+    <Synset id="oewn-00000017-v" ili="" members="e-pips-v" partOfSpeech="v">
+      <Definition>defeat by a narrow margin</Definition>
+    </Synset>
+    <Synset id="oewn-00000018-a" ili="" members="e-good-a" partOfSpeech="a">
+      <Definition>having the qualities wanted</Definition>
+    </Synset>
+    <Synset id="oewn-00000020-s" ili="" members="e-drowsy-s" partOfSpeech="s">
+      <Definition>half asleep</Definition>
+    </Synset>
+    <Synset id="oewn-00000021-a" ili="" members="e-Gallic-a" partOfSpeech="a">
+      <Definition>of or relating to Gaul</Definition>
+    </Synset>
   </Lexicon>
 </LexicalResource>

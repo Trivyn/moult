@@ -8,6 +8,40 @@ copied into the annotated release-tag notes.
 
 ## [0.7.0] - 2026-12-18
 
+### Added
+
+- A word-sense and synonym lookup behind the new cargo feature `senses`, off
+  by default. `senses(lemma)` lists the senses of a lemma across all parts of
+  speech, `senses_for(lemma, pos)` those of one part of speech, and
+  `sense(id)` resolves a stored `SynsetId`. A `Sense` is a WordNet synset:
+  `id()`, `part_of_speech()`, `gloss()` (WordNet's definition) and `members()`
+  (its lemmas: the looked-up lemma and its synonyms). `SynsetId` is `Copy`,
+  displays and parses as `oewn-07183274-n`, and `WORDNET_EDITION` names the
+  pinned edition ("2026").
+- The input is a lemma as WordNet writes it, matched whole and
+  case-insensitively, and may contain spaces ("purchase order"). It is never
+  split, trimmed, inflected or lemmatized; input that is not a WordNet lemma
+  gives no senses, and nothing is guessed. Callers with inflected input
+  compose with `lemmas_for` or `singularize_phrase`. Senses come back noun,
+  verb, adjective (satellites included), then adverb, and within a part of
+  speech in WordNet's own order, which is not a frequency ranking. Members and
+  glosses are returned as WordNet writes them, multiword members included.
+  The functions are free functions, so `Inflector` overrides do not apply, and
+  lookups do not allocate except for non-ASCII input or input over 64 bytes.
+- Three generated tables carry the data: `src/sense_index.txt` (lower-cased
+  lemma to synset ids), `src/synsets.txt` (synset id to members) and
+  `src/glosses.txt` (synset id to gloss). They are derived by `cargo xtask
+  gen-data` from the pinned release, and `LICENSE-DATA` describes the
+  derivation. The feature itself changes no word table and no inflection
+  function; the changes to those in this release are listed below.
+- Cost: with the feature off, the API, binary size and compile time are
+  unchanged. The tables ship in the package either way, so the `.crate` grows
+  from 0.43 MB to 5.66 MB. With the feature on, a program pays 6.87 MB of
+  binary for the index and member tables once it calls the lookup, and
+  7.65 MB more once it calls `gloss()`.
+- Out of scope: relations such as hypernyms, ranking or choosing a sense,
+  similarity scores and usage examples.
+
 ### Changed
 
 - The pinned WordNet release moves from Open English WordNet 2025 to 2026
@@ -75,6 +109,30 @@ copied into the annotated release-tag notes.
 - A host that stored a value derived from one of these inputs must re-derive
   it. A host migration is required only for hosts that persisted outputs for
   the words listed above; for all other inputs the outputs are unchanged.
+- The `senses` feature changes the output of no existing function. It
+  introduces a new derived persistent identifier, the synset id (`SynsetId`,
+  written `oewn-NNNNNNNN-p`), valid for the pinned WordNet edition named by
+  `WORDNET_EDITION`. A host that stores ids should store the edition with
+  them and handle `sense(id)` returning `None`. Future WordNet bumps will list
+  the removed ids here. No host migration is required to adopt 0.7.0 for the
+  feature itself. The packaged crate grows to 5.66 MB whether or not the
+  feature is enabled.
+- Synset ids across the pin change (2025 → 2026): the edition has 107,535
+  synsets against 107,519. 55 ids are new and 39 are gone. Of the ids in both
+  editions, 62 have different members and 37 a different gloss, 89 synsets in
+  all. No earlier release exposed synset ids, so no host holds a removed one;
+  from this release on a removed id is a host-visible change. The 39 ids the
+  2026 edition no longer has: `oewn-00018727-r`, `oewn-00208155-n`,
+  `oewn-00223145-s`, `oewn-00711454-v`, `oewn-00905166-v`, `oewn-01078146-s`,
+  `oewn-01208990-s`, `oewn-01757404-v`, `oewn-01852317-n`, `oewn-02132531-v`,
+  `oewn-02297229-n`, `oewn-02300094-n`, `oewn-02300590-n`, `oewn-02300870-n`,
+  `oewn-02301809-n`, `oewn-02302157-n`, `oewn-02306429-n`, `oewn-02310333-n`,
+  `oewn-02311387-n`, `oewn-02313237-n`, `oewn-02352097-s`, `oewn-02479168-s`,
+  `oewn-05698967-n`, `oewn-06427692-n`, `oewn-07001985-n`, `oewn-08481460-n`,
+  `oewn-08662608-n`, `oewn-13800883-n`, `oewn-14509706-n`, `oewn-80258799-n`,
+  `oewn-81484980-r`, `oewn-81779340-n`, `oewn-83131879-n`, `oewn-84172907-n`,
+  `oewn-86432478-n`, `oewn-86613990-n`, `oewn-89071275-n`, `oewn-89665091-n`,
+  `oewn-90010601-s`.
 
 ## [0.6.0] - 2026-12-02
 

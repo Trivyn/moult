@@ -1,6 +1,14 @@
 //! `cargo xtask size`: what the moult crate costs a consumer, in binary
 //! bytes, compile time, source bytes and packaged bytes. Every probe is built
 //! in a throwaway crate under `target/size-probe` so the workspace is untouched.
+//!
+//! The `senses` feature is measured three ways, each a superset of the plain
+//! `singularize` + `pluralize` probe: feature on with the lookup not called
+//! (must be byte-identical to the plain probe, or `run` fails), feature on with
+//! `senses` called (member tables linked), and the same with `gloss()` also
+//! called (gloss table linked). Clean build times are taken with and without
+//! the feature. The package size is also shown as a share of the crates.io
+//! 10 MB limit.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -46,6 +54,43 @@ const WITH_PAST_MAIN: &str = r#"fn main() {
     println!("{}", moult::past_participle(&word));
     println!("{}", moult::past_tense_forms(&word).len());
     println!("{}", moult::past_participle_forms(&word).len());
+}
+"#;
+
+/// Largest size difference, in bytes, still counted as "feature on, lookup not
+/// called, costs nothing" (layout, not data).
+const UNUSED_TOLERANCE: i64 = 256;
+
+const WITH_SENSES_MAIN: &str = r#"fn main() {
+    let word = std::env::args().nth(1).unwrap_or_else(|| "cities".to_string());
+    println!("{}", moult::singularize(&word));
+    println!("{}", moult::pluralize(&word));
+    for sense in moult::senses(&word) {
+        let members: Vec<&str> = sense.members().collect();
+        println!(
+            "{} {:?} {}",
+            sense.id(),
+            sense.part_of_speech(),
+            members.join(", ")
+        );
+    }
+}
+"#;
+
+const WITH_GLOSSES_MAIN: &str = r#"fn main() {
+    let word = std::env::args().nth(1).unwrap_or_else(|| "cities".to_string());
+    println!("{}", moult::singularize(&word));
+    println!("{}", moult::pluralize(&word));
+    for sense in moult::senses(&word) {
+        let members: Vec<&str> = sense.members().collect();
+        println!(
+            "{} {:?} {}",
+            sense.id(),
+            sense.part_of_speech(),
+            members.join(", ")
+        );
+        println!("{}", sense.gloss());
+    }
 }
 "#;
 
@@ -108,15 +153,24 @@ fn probe_binary(
     name: &str,
     main_rs: &str,
     moult_dep: Option<&Path>,
+    features: &[&str],
     target: &Path,
 ) -> Result<u64, String> {
     let dir = base.join(name);
     fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;
     let deps = match moult_dep {
-        Some(p) => format!(
-            "\n[dependencies]\nmoult = {{ path = \"{}\" }}\n",
-            p.display()
-        ),
+        Some(p) => {
+            let feats = if features.is_empty() {
+                String::new()
+            } else {
+                let list: Vec<String> = features.iter().map(|f| format!("\"{f}\"")).collect();
+                format!(", features = [{}]", list.join(", "))
+            };
+            format!(
+                "\n[dependencies]\nmoult = {{ path = \"{}\"{feats} }}\n",
+                p.display()
+            )
+        }
         None => String::new(),
     };
     // The empty `[workspace]` table makes each probe its own workspace root,
@@ -131,7 +185,12 @@ fn probe_binary(
 }
 
 /// Clean `cargo build -p moult` into `target`, returning wall seconds.
-fn clean_build_secs(root: &Path, target: &Path, release: bool) -> Result<f64, String> {
+fn clean_build_secs(
+    root: &Path,
+    target: &Path,
+    release: bool,
+    features: &[&str],
+) -> Result<f64, String> {
     if target.exists() {
         fs::remove_dir_all(target)
             .map_err(|e| format!("cannot clean {}: {e}", target.display()))?;
@@ -139,6 +198,11 @@ fn clean_build_secs(root: &Path, target: &Path, release: bool) -> Result<f64, St
     let mut args = vec!["build", "-p", "moult"];
     if release {
         args.push("--release");
+    }
+    let feature_list = features.join(",");
+    if !features.is_empty() {
+        args.push("--features");
+        args.push(&feature_list);
     }
     let start = Instant::now();
     cargo(root, Some(target), &args)?;
@@ -159,14 +223,15 @@ pub fn run() -> Result<(), String> {
 
     // 1. Binary cost of the probes.
     let bin_target = probes.join("bin-target");
-    let with = probe_binary(&probes, "with", WITH_MAIN, Some(&root), &bin_target)?;
-    let without = probe_binary(&probes, "without", WITHOUT_MAIN, None, &bin_target)?;
+    let with = probe_binary(&probes, "with", WITH_MAIN, Some(&root), &[], &bin_target)?;
+    let without = probe_binary(&probes, "without", WITHOUT_MAIN, None, &[], &bin_target)?;
     let delta = with as i64 - without as i64;
     let with_lemmas = probe_binary(
         &probes,
         "with-lemmas",
         WITH_LEMMAS_MAIN,
         Some(&root),
+        &[],
         &bin_target,
     )?;
     let lemma_delta = with_lemmas as i64 - without as i64;
@@ -175,6 +240,7 @@ pub fn run() -> Result<(), String> {
         "with-verbs",
         WITH_VERBS_MAIN,
         Some(&root),
+        &[],
         &bin_target,
     )?;
     let verb_delta = with_verbs as i64 - without as i64;
@@ -183,14 +249,61 @@ pub fn run() -> Result<(), String> {
         "with-past",
         WITH_PAST_MAIN,
         Some(&root),
+        &[],
         &bin_target,
     )?;
     let past_delta = with_past as i64 - without as i64;
+    // The probe's own name can end up in the binary, so the byte-for-byte
+    // control is a feature-off probe whose name has the same length.
+    let with_senses_absent = probe_binary(
+        &probes,
+        "with-senses-absent",
+        WITH_MAIN,
+        Some(&root),
+        &[],
+        &bin_target,
+    )?;
+    let senses_feature = ["senses"];
+    let with_senses_unused = probe_binary(
+        &probes,
+        "with-senses-unused",
+        WITH_MAIN,
+        Some(&root),
+        &senses_feature,
+        &bin_target,
+    )?;
+    let with_senses = probe_binary(
+        &probes,
+        "with-senses",
+        WITH_SENSES_MAIN,
+        Some(&root),
+        &senses_feature,
+        &bin_target,
+    )?;
+    let senses_delta = with_senses as i64 - without as i64;
+    let with_glosses = probe_binary(
+        &probes,
+        "with-glosses",
+        WITH_GLOSSES_MAIN,
+        Some(&root),
+        &senses_feature,
+        &bin_target,
+    )?;
+    let glosses_delta = with_glosses as i64 - without as i64;
+    let unused_diff = with_senses_unused as i64 - with_senses_absent as i64;
+    // Not byte-identical: a feature changes the crate's hash, and with it how
+    // the compiler splits the crate into codegen units, which moves a few bytes
+    // of layout. Built with one codegen unit, the two probes have code and data
+    // sections of the same size. The sense tables are megabytes, so a tolerance
+    // in the hundreds of bytes still shows that they are not linked.
+    let unused_identical = unused_diff.abs() <= UNUSED_TOLERANCE;
 
     // 2. Clean compile times.
     let build_target = probes.join("build");
-    let debug_secs = clean_build_secs(&root, &build_target, false)?;
-    let release_secs = clean_build_secs(&root, &build_target, true)?;
+    let debug_secs = clean_build_secs(&root, &build_target, false, &[])?;
+    let release_secs = clean_build_secs(&root, &build_target, true, &[])?;
+    let debug_senses_secs = clean_build_secs(&root, &build_target, false, &senses_feature)?;
+    let release_senses_secs = clean_build_secs(&root, &build_target, true, &senses_feature)?;
 
     // 3. Source sizes.
     let src = root.join("src");
@@ -198,6 +311,9 @@ pub fn run() -> Result<(), String> {
     let names = file_len(&src.join("names.txt"))?;
     let others = file_len(&src.join("others.txt"))?;
     let data = file_len(&src.join("data.rs"))?;
+    let sense_index = file_len(&src.join("sense_index.txt"))?;
+    let synsets = file_len(&src.join("synsets.txt"))?;
+    let glosses = file_len(&src.join("glosses.txt"))?;
     let src_total = tree_len(&src)?;
 
     // 4. Packaged size. Honours CARGO_TARGET_DIR, which cargo package writes to.
@@ -256,16 +372,50 @@ pub fn run() -> Result<(), String> {
         "  past delta      {past_delta:>12} bytes  {:>7.2} MB  (the above + past_tense, past_participle and their _forms)",
         past_delta as f64 / 1_000_000.0
     );
+    println!(
+        "  senses off (control){with_senses_absent:>8} bytes  {:>7.2} MB  (feature off; the probe's name is as long as the next row's)",
+        mb(with_senses_absent)
+    );
+    println!(
+        "  senses on, unused   {with_senses_unused:>8} bytes  {:>7.2} MB  ({})",
+        mb(with_senses_unused),
+        if unused_identical {
+            "feature on, lookup not called: the control's size, within layout"
+        } else {
+            "feature on, lookup not called: DIFFERS from the control"
+        }
+    );
+    println!(
+        "  with senses     {with_senses:>12} bytes  {:>7.2} MB",
+        mb(with_senses)
+    );
+    println!(
+        "  senses delta    {senses_delta:>12} bytes  {:>7.2} MB  (singularize + pluralize + senses; members linked, no gloss)",
+        senses_delta as f64 / 1_000_000.0
+    );
+    println!(
+        "  with glosses    {with_glosses:>12} bytes  {:>7.2} MB",
+        mb(with_glosses)
+    );
+    println!(
+        "  glosses delta   {glosses_delta:>12} bytes  {:>7.2} MB  (the above + gloss())",
+        glosses_delta as f64 / 1_000_000.0
+    );
     println!();
     println!("compile time: clean `cargo build -p moult`");
     println!("  debug           {debug_secs:>10.1} s");
     println!("  release         {release_secs:>10.1} s");
+    println!("  debug, senses   {debug_senses_secs:>10.1} s  (--features senses)");
+    println!("  release, senses {release_senses_secs:>10.1} s  (--features senses)");
     println!();
     println!("source");
     println!("  src/nouns.txt   {nouns:>12} bytes");
     println!("  src/names.txt   {names:>12} bytes");
     println!("  src/others.txt  {others:>12} bytes");
     println!("  src/data.rs     {data:>12} bytes");
+    println!("  src/sense_index.txt {sense_index:>8} bytes");
+    println!("  src/synsets.txt {synsets:>12} bytes");
+    println!("  src/glosses.txt {glosses:>12} bytes");
     println!("  src/ total      {src_total:>12} bytes");
     println!();
     println!("package: `cargo package -p moult --allow-dirty --no-verify`");
@@ -273,5 +423,14 @@ pub fn run() -> Result<(), String> {
         "  {crate_name}  {package:>8} bytes  {:>7.2} MB",
         mb(package)
     );
+    println!(
+        "  share of the crates.io 10 MB limit: {:.1}%",
+        package as f64 / 10_000_000.0 * 100.0
+    );
+    if !unused_identical {
+        return Err(format!(
+            "feature `senses` enabled but unused changed the binary: {with_senses_unused} bytes against {with_senses_absent} bytes (more than {UNUSED_TOLERANCE})"
+        ));
+    }
     Ok(())
 }

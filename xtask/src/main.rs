@@ -21,6 +21,7 @@ mod gen;
 mod inflect;
 mod manifest;
 mod report;
+mod senses;
 mod size;
 mod wordnet;
 
@@ -43,7 +44,8 @@ fn run_report() -> Result<(), String> {
 
 const USAGE: &str = "usage: cargo xtask report\n       cargo xtask gen-data [--check]\n       cargo xtask size\n       cargo xtask-inflect [--guess | --lemma | --lemma-candidates | --verb-readings | --past] < words.txt   (alias for `run -p xtask --features inflect -- inflect`)";
 
-/// Generation always refuses on an unclassified, stale or invalid policy entry.
+/// Generation always refuses on an unclassified, stale or invalid policy entry,
+/// and on an entry or synset the sense tables cannot hold.
 fn run_gen(check: bool) -> Result<(), String> {
     let root = root();
     let manifest = manifest::Manifest::load(&root.join("data/MANIFEST.toml"))?;
@@ -63,7 +65,7 @@ fn run_gen(check: bool) -> Result<(), String> {
             an.problems.len()
         ));
     }
-    let out = gen::render(&manifest, &wn, policy::LEMMA_EXCLUDED);
+    let out = gen::render(&manifest, &wn, policy::LEMMA_EXCLUDED)?;
     if check {
         gen::check(&root, &out)?;
         eprintln!("generated files are up to date");

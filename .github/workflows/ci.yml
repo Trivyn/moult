@@ -19,6 +19,8 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - run: cargo clippy -p moult --all-targets --features senses -- -D warnings
+      - run: cargo test -p moult --features senses
       # The published file list must match the reference. .cargo_vcs_info.json
       # is written only when the package is built inside a git checkout, so it
       # is filtered out on both sides of the comparison.
@@ -28,6 +30,14 @@ jobs:
             | grep -v '^\.cargo_vcs_info\.json$' \
             | LC_ALL=C sort \
             | diff - xtask/expected-package-files.txt
+      # crates.io limits a .crate to 10 MB. 8 MB is the point at which the
+      # sense tables should move to a data-only crate.
+      - name: Check packaged size
+        run: |
+          cargo package -p moult --allow-dirty --no-verify
+          size=$(wc -c < target/package/moult-*.crate)
+          echo "packaged size: $size bytes"
+          test "$size" -lt 8000000
 
   msrv:
     # moult's declared rust-version is 1.70. Cargo.lock is kept at lockfile
@@ -43,6 +53,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.70
       - run: cargo build -p moult
       - run: cargo test -p moult --lib --tests
+      - run: cargo build -p moult --features senses
+      - run: cargo test -p moult --lib --tests --features senses
 
   data:
     runs-on: ubuntu-latest

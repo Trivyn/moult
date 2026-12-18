@@ -1,6 +1,7 @@
 # moult
 
-English noun inflection, verb third-person-singular, past tense and past participle forms, lemmatization and verb readings (`singularize`, `pluralize`, `third_person_singular`, `past_tense`, `past_participle`, the `_forms` and `_phrase` variants, `lemmatize`, `verb_readings`) checked against Open English WordNet. A
+English noun inflection, verb third-person-singular, past tense and past participle forms, lemmatization and verb readings (`singularize`, `pluralize`, `third_person_singular`, `past_tense`, `past_participle`, the `_forms` and `_phrase` variants, `lemmatize`, `verb_readings`) checked against Open English WordNet. It also offers a WordNet sense and
+synonym lookup (`senses`, `senses_for`, `sense`) behind the off-by-default cargo feature `senses`. A
 suffix rule's output is accepted only when it is a WordNet noun; irregular forms come from
 WordNet's form list; unchecked rules apply only to words WordNet does not contain. The crate
 docs in `src/lib.rs` define the resolution order — keep them and the code in step.
@@ -10,7 +11,8 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
 1. **Deterministic, dictionary-checked.** No heuristic guesses without a WordNet check against
    the part of speech being produced (noun for singularize/pluralize/is_noun; verb for
    third_person_singular, past_tense and past_participle; the requested part of speech for
-   lemmas/lemmas_for/lemmatize). The unknown-word fallbacks for singularize,
+   lemmas/lemmas_for/lemmatize). Senses are read from WordNet only and never guessed: a word
+   WordNet does not contain has no senses. The unknown-word fallbacks for singularize,
    third_person_singular and the past forms are opt-in (`guess_unknown`); unknown verbs
    otherwise stay unchanged. They stay conservative: leaving a word unchanged beats
    inventing a non-word, and the past guess never doubles a consonant (it refuses a word
@@ -22,7 +24,8 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
    spellings that are already reached (WordNet rows, rule spellings such as "showed", the lemma).
 2. **No dependencies, `no_std` + `alloc`.** The runtime crate pulls in nothing. Tooling (the
    data generator) lives outside the published crate and may use what it needs.
-3. **Data is pinned and committed.** `src/data.rs` is generated from the release pinned in
+3. **Data is pinned and committed.** `src/data.rs` and the sense tables `src/sense_index.txt`,
+   `src/synsets.txt` and `src/glosses.txt` are generated from the release pinned in
    `data/MANIFEST.toml` (URL + SHA-256) and committed, so a build needs no network. Never
    hand-edit generated tables; change the generator or the policy lists instead. Bumping the
    WordNet release is a deliberate, separate change.
@@ -34,6 +37,7 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
    (acronyms stay upper case, capitalised words stay capitalised, "Made" gives "Make").
    All-caps verbs take upper-case suffixes ("LIVE" → "LIVES", "LIVED"), unlike noun acronym
    suffixes ("BOX" → "BOXes"). Lemma candidates (`Lemma::text`) are lower-case dictionary keys.
+   Sense members and glosses are WordNet's spelling and case, not the input's.
 6. **One word in, one word out.** `singularize`, `pluralize`, `third_person_singular`,
    `past_tense`, `past_participle`, `is_noun`, `lemmas`, `lemmas_for`, `lemmatize` and `verb_readings` take one word; input containing whitespace is returned
    unchanged (`is_noun`: false; `lemmas`, `verb_readings`, `past_tense_forms`, `past_participle_forms`: empty). `singularize_phrase` and
@@ -42,8 +46,10 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
    inflect only the FIRST whitespace-separated word and keep the rest byte-for-byte. Splitting identifiers (camelCase, snake_case),
    choosing the head of a head-initial compound ("attorney general"), and finding the verb
    of a phrase that does not start with it stay the caller's job.
+   The sense lookup (`senses`, `senses_for`, feature `senses`) is the exception. Its input is a lemma as WordNet writes it, which may contain spaces ("purchase order"), matched whole and case-insensitively. It is never split, trimmed or inflected, and input that is not a WordNet lemma gives nothing. Members come back as WordNet writes them, multiword ones included. Multiword lemmas exist only in the sense tables; the word tables and every inflection function are unchanged.
 7. **Consumer-neutral.** This is a public crate: no references to specific downstream
    projects in code, docs, or tests.
+8. **Features are pay-for-what-you-use.** `senses` is off by default; with it off the API, binary size and compile time are those of the crate without it (`cargo xtask size` shows this). The sense tables ship in the package either way; keep the packaged crate well under the crates.io 10 MB limit.
 
 ## Development practices
 
@@ -92,6 +98,9 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
   required, and whether the change is bundled-SQLite-only or host-visible.
 - Treat tables, columns, serialized codec vocabulary, canonical lexical forms,
   and derived persistent identifiers as compatibility-sensitive shape.
+- Synset ids (`SynsetId`) are derived persistent identifiers. Every WordNet
+  release bump lists the removed synset ids (the count, and the ids or where to
+  find them) and the count of synsets whose members or gloss changed.
 - Copy the subsection into the annotated release-tag notes.
 
 ## Commands
@@ -100,9 +109,11 @@ docs in `src/lib.rs` define the resolution order — keep them and the code in s
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
+cargo clippy -p moult --all-targets --features senses -- -D warnings
+cargo test -p moult --features senses
 ```
 
-CI runs the first three; all must pass before a change is done.
+CI runs all five (the first three across the workspace); all must pass before a change is done.
 
 ## Tests
 
