@@ -98,6 +98,9 @@ pub struct Synset {
     pub definition: Option<String>,
     /// How many `<Definition>` elements the synset has.
     pub definitions: usize,
+    /// `(relType, target)` of every `<SynsetRelation>`, in element order, as
+    /// written (a missing attribute is the empty string).
+    pub relations: Vec<(String, String)>,
 }
 
 #[derive(Default)]
@@ -272,6 +275,20 @@ pub fn parse_reader<R: BufRead>(input: R) -> Result<Wordnet, String> {
                     } else {
                         synset = Some(s);
                     }
+                }
+                "SynsetRelation" => {
+                    // A relation that belongs to no synset would escape the
+                    // checks of the relations table.
+                    let s = synset.as_mut().ok_or_else(|| {
+                        format!(
+                            "xml at byte {}: a SynsetRelation outside a Synset",
+                            reader.buffer_position()
+                        )
+                    })?;
+                    s.relations.push((
+                        attr(e, "relType")?.unwrap_or_default(),
+                        attr(e, "target")?.unwrap_or_default(),
+                    ));
                 }
                 "Definition" => {
                     if let Some(s) = synset.as_mut() {
@@ -463,6 +480,9 @@ mod tests {
               <Definition>second</Definition>
               <ILIDefinition>not read</ILIDefinition>
               <Example>not read either</Example>
+              <SynsetRelation relType="hypernym" target="w-1"/>
+              <SynsetRelation relType="similar" target="w-0"/>
+              <SynsetRelation relType="hyponym"/>
             </Synset>
             <Synset id="w-1" partOfSpeech="v"><Definition/><Definition>late</Definition></Synset>
             <Synset id="w-0" members="e-c" partOfSpeech="s"/>
@@ -517,6 +537,27 @@ mod tests {
                 ("w-3", "s", vec!["e-c"], None, 0),
             ]
         );
+        // synset relations as written, in element order; sense relations
+        // are not read
+        let relations: Vec<Vec<(&str, &str)>> = wn
+            .synsets
+            .iter()
+            .map(|s| {
+                s.relations
+                    .iter()
+                    .map(|(t, g)| (t.as_str(), g.as_str()))
+                    .collect()
+            })
+            .collect();
+        assert_eq!(
+            relations,
+            [
+                vec![("hypernym", "w-1"), ("similar", "w-0"), ("hyponym", "")],
+                vec![],
+                vec![],
+                vec![],
+            ]
+        );
         // the word tables see what they saw before
         assert_eq!(wn.stats.noun_entries, 1);
         assert_eq!(wn.stats.multi_word, 1);
@@ -528,6 +569,16 @@ mod tests {
         .err()
         .unwrap();
         assert!(err.contains("unknown entity &nbsp;"), "{err}");
+
+        // A relation after a closed synset, or after an empty one, belongs
+        // to none.
+        for xml in [
+            "<Synset id=\"w-1\"></Synset><SynsetRelation relType=\"similar\" target=\"w-1\"/>",
+            "<Synset id=\"w-1\"/><SynsetRelation relType=\"instance_hypernym\" target=\"w-1\"/>",
+        ] {
+            let err = parse_reader(xml.as_bytes()).err().unwrap();
+            assert!(err.contains("SynsetRelation outside a Synset"), "{err}");
+        }
     }
 
     #[test]

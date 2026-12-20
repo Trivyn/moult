@@ -26,6 +26,7 @@ src/resolve.rs
 src/rules.rs
 src/sense.rs
 src/sense_index.txt
+src/sense_relations.txt
 src/synsets.txt
 src/table_tests.rs
 src/verb.rs

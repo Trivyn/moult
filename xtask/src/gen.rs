@@ -24,9 +24,10 @@ pub const ADVERB_NAMES_PATH: &str = "src/adverb_names.txt";
 pub const SENSE_INDEX_PATH: &str = "src/sense_index.txt";
 pub const SYNSETS_PATH: &str = "src/synsets.txt";
 pub const GLOSSES_PATH: &str = "src/glosses.txt";
+pub const SENSE_RELATIONS_PATH: &str = "src/sense_relations.txt";
 pub const DATA_PATH: &str = "src/data.rs";
 
-/// The thirteen generated files' contents.
+/// The fourteen generated files' contents.
 pub struct Outputs {
     pub nouns: String,
     pub names: String,
@@ -40,11 +41,12 @@ pub struct Outputs {
     pub sense_index: String,
     pub synsets: String,
     pub glosses: String,
+    pub sense_relations: String,
     pub data: String,
 }
 
 impl Outputs {
-    pub fn files(&self) -> [(&'static str, &str); 13] {
+    pub fn files(&self) -> [(&'static str, &str); 14] {
         [
             (NOUNS_PATH, &self.nouns),
             (NAMES_PATH, &self.names),
@@ -58,6 +60,7 @@ impl Outputs {
             (SENSE_INDEX_PATH, &self.sense_index),
             (SYNSETS_PATH, &self.synsets),
             (GLOSSES_PATH, &self.glosses),
+            (SENSE_RELATIONS_PATH, &self.sense_relations),
             (DATA_PATH, &self.data),
         ]
     }
@@ -127,6 +130,7 @@ pub fn render(
         index: sense_index,
         synsets,
         glosses,
+        relations: sense_relations,
         ..
     } = senses::build(wn).map_err(|e| format!("refusing to generate the sense tables: {e}"))?;
     let nouns = word_list(wn.nouns.iter());
@@ -194,6 +198,7 @@ pub fn render(
 //! - sense_index.txt sha256: {sense_index_sha}
 //! - synsets.txt sha256: {synsets_sha}
 //! - glosses.txt sha256: {glosses_sha}
+//! - sense_relations.txt sha256: {sense_relations_sha}
 //!
 //! Counts:
 //!
@@ -214,6 +219,7 @@ pub fn render(
 //! - SENSE_INDEX: {n_sense_index}
 //! - SYNSETS: {n_synsets}
 //! - GLOSSES: {n_glosses}
+//! - SENSE_RELATIONS: {n_sense_relations}
 //!
 //! Mechanical transforms, and no others:
 //!
@@ -249,8 +255,17 @@ pub fn render(
 //!   the order of `members`, separated by `|`; a repeated spelling is dropped
 //! - GLOSSES has one line for every synset: its id without the `oewn-`
 //!   prefix, a tab, and the text of its first definition, unchanged
-//! - duplicates are removed and every table is sorted by byte order (the
-//!   sense tables by the bytes of the text before the tab)",
+//! - SENSE_RELATIONS has one line for every synset that has a similar,
+//!   hypernym, hyponym or also-see relation: its id without the `oewn-`
+//!   prefix, a tab, and one link per relation separated by spaces; a link is
+//!   `&` (similar), `@` (hypernym), `~` (hyponym) or `^` (also see) followed
+//!   by the target synset's id without the prefix; the links come similar
+//!   first, then hypernym, hyponym and also-see, and within a kind in
+//!   WordNet's order; the release's other relation types are left out, and a
+//!   type the generator does not list stops it
+//! - duplicates are removed (a repeated relation link stops the generator
+//!   instead) and every table is sorted by byte order (the sense tables by
+//!   the bytes of the text before the tab)",
         name = manifest.name,
         edition = manifest.edition,
         licence = manifest.license,
@@ -268,9 +283,11 @@ pub fn render(
         sense_index_sha = sha256_hex(sense_index.as_bytes()),
         synsets_sha = sha256_hex(synsets.as_bytes()),
         glosses_sha = sha256_hex(glosses.as_bytes()),
+        sense_relations_sha = sha256_hex(sense_relations.as_bytes()),
         n_sense_index = sense_index.lines().count(),
         n_synsets = synsets.lines().count(),
         n_glosses = glosses.lines().count(),
+        n_sense_relations = sense_relations.lines().count(),
         n_vf = verb_forms.len(),
         n_af = adjective_forms.len(),
         n_rf = adverb_forms.len(),
@@ -322,7 +339,14 @@ pub fn render(
          /// Every synset with its gloss, the first definition WordNet gives it: one\n\
          /// `id<TAB>gloss` line per synset, sorted by id (`glosses.txt`).\n\
          #[cfg(feature = \"senses\")]\n\
-         pub(crate) static GLOSSES: &str = include_str!(\"glosses.txt\");\n\n",
+         pub(crate) static GLOSSES: &str = include_str!(\"glosses.txt\");\n\n\
+         /// The synsets directly related to each synset: one `id<TAB>links` line per\n\
+         /// synset that has a link, sorted by id, the links separated by spaces\n\
+         /// (`sense_relations.txt`). A link is a symbol (`&` similar, `@` hypernym,\n\
+         /// `~` hyponym, `^` also see) and the target's id, similar links first, then\n\
+         /// hypernym, hyponym and also-see, each in WordNet's order.\n\
+         #[cfg(feature = \"senses\")]\n\
+         pub(crate) static SENSE_RELATIONS: &str = include_str!(\"sense_relations.txt\");\n\n",
     );
     let _ = writeln!(
         d,
@@ -387,6 +411,7 @@ pub fn render(
         sense_index,
         synsets,
         glosses,
+        sense_relations,
         data: d,
     })
 }
@@ -636,6 +661,15 @@ mod tests {
              00000021-a\tof or relating to Gaul\n\
              00000022-r\tin a good or proper manner\n"
         );
+        // Kept relations only, sorted by id; the skipped type and the
+        // relations of synsets without links leave no trace.
+        assert_eq!(
+            o.sense_relations,
+            "00000001-n\t~00000002-n\n\
+             00000002-n\t@00000001-n\n\
+             00000004-v\t@00000005-v\n\
+             00000005-v\t~00000004-v\n"
+        );
     }
 
     #[test]
@@ -645,6 +679,7 @@ mod tests {
             ("SENSE_INDEX", "sense_index.txt"),
             ("SYNSETS", "synsets.txt"),
             ("GLOSSES", "glosses.txt"),
+            ("SENSE_RELATIONS", "sense_relations.txt"),
         ] {
             assert!(o.data.contains(&format!(
                 "#[cfg(feature = \"senses\")]\npub(crate) static {name}: &str = include_str!(\"{file}\");\n"
@@ -654,7 +689,7 @@ mod tests {
         assert!(o
             .data
             .contains("#[cfg(feature = \"senses\")]\npub(crate) const EDITION: &str = \"0\";\n"));
-        assert_eq!(o.data.matches("#[cfg(feature = \"senses\")]").count(), 4);
+        assert_eq!(o.data.matches("#[cfg(feature = \"senses\")]").count(), 5);
         // Nothing of the tables themselves is in data.rs.
         assert!(!o.data.contains("00000008-n") && !o.data.contains("Zorland"));
     }
@@ -710,12 +745,14 @@ mod tests {
                 && header.contains("SENSE_INDEX: 17")
                 && header.contains("SYNSETS: 20")
                 && header.contains("GLOSSES: 20")
+                && header.contains("SENSE_RELATIONS: 4")
         );
         assert!(header.contains(&sha256_hex(o.nouns.as_bytes())));
         for (file, text) in [
             ("sense_index.txt", &o.sense_index),
             ("synsets.txt", &o.synsets),
             ("glosses.txt", &o.glosses),
+            ("sense_relations.txt", &o.sense_relations),
         ] {
             let line = format!("//! - {file} sha256: {}", sha256_hex(text.as_bytes()));
             assert!(header.contains(&line), "{line}");

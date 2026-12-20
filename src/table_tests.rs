@@ -979,8 +979,9 @@ fn past_forms_leave_room_for_an_override() {
     assert!(max.0 <= room, "{} has {} forms", max.1, max.0);
 }
 
-/// The sense tables: their shape, and that the index, the synsets and the
-/// glosses agree with one another and with the public lookup.
+/// The sense tables: their shape, and that the index, the synsets, the
+/// glosses and the relations agree with one another and with the public
+/// lookup.
 #[cfg(feature = "senses")]
 mod sense_tables {
     extern crate std;
@@ -990,7 +991,7 @@ mod sense_tables {
 
     use crate::case::Lower;
     use crate::lookup::value;
-    use crate::{data, sense, senses, senses_for, PartOfSpeech, SynsetId};
+    use crate::{data, sense, senses, senses_for, PartOfSpeech, Relation, SynsetId};
 
     /// The `(key, value)` rows of a sense table, checking the shape of every
     /// line on the way: one tab, a key and a value, keys sorted and unique.
@@ -1146,5 +1147,87 @@ mod sense_tables {
             assert!(found.members().eq(members.split('|')), "{key}");
             assert_eq!(found.gloss(), gloss, "{key}");
         }
+    }
+
+    /// The relation a link's symbol stands for, its place in the order of a
+    /// line, and the symbol of the link that mirrors it.
+    fn kind(symbol: &str) -> Option<(Relation, u8, &'static str)> {
+        match symbol {
+            "&" => Some((Relation::Similar, 0, "&")),
+            "@" => Some((Relation::Hypernym, 1, "~")),
+            "~" => Some((Relation::Hyponym, 2, "@")),
+            "^" => Some((Relation::AlsoSee, 3, "^")),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn every_relation_line_gives_the_related_senses() {
+        let relations = rows("SENSE_RELATIONS", data::SENSE_RELATIONS);
+        assert!(!relations.is_empty());
+        let mut bad: Vec<String> = Vec::new();
+        for &(key, line) in &relations {
+            let from = sense(id(key)).unwrap_or_else(|| panic!("{key} is not a synset"));
+            let links: Vec<&str> = line.split(' ').collect();
+            let mut want = Vec::new();
+            let mut last = 0;
+            for (i, link) in links.iter().enumerate() {
+                // A symbol, then the id of another synset.
+                let (symbol, target) = link.split_at(1);
+                let Some((relation, rank, mirror)) = kind(symbol) else {
+                    bad.push(std::format!("{key}: unknown symbol in {link:?}"));
+                    continue;
+                };
+                let Some(to) = sense(id(target)) else {
+                    bad.push(std::format!("{key}: {target} is not a synset"));
+                    continue;
+                };
+                if target == key {
+                    bad.push(std::format!("{key}: related to itself"));
+                }
+                if links[..i].contains(link) {
+                    bad.push(std::format!("{key}: {link} twice"));
+                }
+                // Similar, then hypernym, hyponym and also-see.
+                if rank < last {
+                    bad.push(std::format!("{key}: {link} out of order"));
+                }
+                last = rank;
+                // The target's own line holds the link back.
+                let back = std::format!("{mirror}{key}");
+                let mirrored = value(data::SENSE_RELATIONS, target)
+                    .is_some_and(|line| line.split(' ').any(|link| link == back));
+                if !mirrored {
+                    bad.push(std::format!("{key}: {link} has no {back} in return"));
+                }
+                want.push((relation, to));
+            }
+            // The public lookup yields every link of the line, in order.
+            let related = from.related();
+            if related.size_hint() != (0, Some(links.len())) {
+                bad.push(std::format!("{key}: size_hint {:?}", related.size_hint()));
+            }
+            let found: Vec<_> = related.map(|r| (r.relation, r.sense)).collect();
+            if found != want {
+                bad.push(std::format!("{key}: related() gives {found:?}"));
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    #[test]
+    fn a_synset_without_a_relation_line_has_no_related_senses() {
+        let mut without = 0;
+        for (key, _) in rows("SYNSETS", data::SYNSETS) {
+            if value(data::SENSE_RELATIONS, key).is_none() {
+                without += 1;
+                let from = sense(id(key)).unwrap();
+                assert!(from.related().next().is_none(), "{key}");
+                assert_eq!(from.related().size_hint(), (0, Some(0)), "{key}");
+            }
+        }
+        // Some synsets stand alone, and most do not.
+        let all = rows("SYNSETS", data::SYNSETS).len();
+        assert!(0 < without && without < all / 2, "{without} of {all}");
     }
 }

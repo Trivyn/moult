@@ -499,12 +499,22 @@
 //!
 //! The senses come in WordNet's order: the noun senses first, then the verb,
 //! adjective and adverb senses, and within a part of speech the order WordNet
-//! gives the lemma's senses. Most of that order follows the sense numbering
-//! of Princeton WordNet, which goes by frequency only where usage counts
-//! exist. It is not a ranking, and the crate does not choose a sense. Where
-//! WordNet has a spelling in two cases ("state", and "State" for the
-//! Department of State), one lookup gives the senses of both; within a part
-//! of speech, those of the spelling that is already lower case come first.
+//! gives the lemma's senses. That is Open English WordNet's sense order: the
+//! order of the senses under the lemma's entry in the release, which carries
+//! no other sense number. So the first sense [`senses_for`] gives is WordNet's
+//! first sense of the lemma in that part of speech. Most of that order
+//! follows the sense numbering of Princeton WordNet, which goes by frequency
+//! only where usage counts exist. It is not a ranking, and the crate does not
+//! choose a sense.
+//!
+//! Two cases join the senses of more than one WordNet entry. Where WordNet
+//! has a spelling in two cases ("state", and "State" for the Department of
+//! State), one lookup gives the senses of both; within a part of speech,
+//! those of the spelling that is already lower case come first. Where
+//! WordNet has two entries for one spelling in one part of speech (the noun
+//! "bass" is a low voice in one and a fish in the other; there are about
+//! fifty such lemmas), the senses of the first entry in the release come
+//! first, then those of the next, each in its own order.
 //!
 //! [`Sense::members`] and [`Sense::gloss`] return WordNet's text unchanged. A
 //! member keeps WordNet's case and may be several words; the looked-up lemma
@@ -531,6 +541,43 @@
 //! # }
 //! ```
 //!
+//! [`Sense::related`] gives the senses one WordNet relation away from a
+//! sense, each with its [`Relation`]. The synonyms of "customer" are only
+//! "client"; "buyer", "patron" and "shopper" are members of narrower senses,
+//! and "consumer" of a broader one. Four kinds of relation are read: similar
+//! (close in meaning, between adjectives and between verbs), hypernym
+//! (broader), hyponym (narrower) and also-see. The related senses come in
+//! that order, and within a kind in the order WordNet lists them. The order
+//! is fixed and is
+//! not a ranking: the crate does not score a related sense or choose among
+//! them. It is one step only; calling [`Sense::related`] on a related sense
+//! takes the next. Hypernym and hyponym mirror each other, and similar and
+//! also-see hold both ways, so each related sense has the first one among its
+//! own related senses. WordNet's other relations, antonyms and derived words
+//! among them, are not read.
+//!
+//! ```
+//! # #[cfg(feature = "senses")] {
+//! use moult::PartOfSpeech::Noun;
+//! use moult::Relation;
+//! let customer = moult::senses_for("customer", Noun).next().unwrap();
+//! assert_eq!(customer.members().collect::<Vec<_>>(), ["customer", "client"]);
+//!
+//! let mut broader = Vec::new();
+//! let mut narrower = Vec::new();
+//! for related in customer.related() {
+//!     match related.relation {
+//!         Relation::Hypernym => broader.extend(related.sense.members()),
+//!         Relation::Hyponym => narrower.extend(related.sense.members()),
+//!         _ => {}
+//!     }
+//! }
+//! assert_eq!(broader, ["consumer"]);
+//! assert_eq!(narrower[..5], ["buyer", "purchaser", "emptor", "vendee", "guest"]);
+//! assert!(narrower.contains(&"patron") && narrower.contains(&"shopper"));
+//! # }
+//! ```
+//!
 //! For inflected input, find the lemma first and look that up. [`lemmas_for`]
 //! gives the lemmas of one word, and [`singularize_phrase`] the singular of a
 //! noun phrase:
@@ -551,10 +598,12 @@
 //! The lookups are binary searches in tables compiled into the program, and
 //! they allocate nothing, except a lower-cased key for input that is not
 //! ASCII or is longer than 64 bytes. The tables cost binary size only when
-//! they are used: about 6.9 MB for a program that calls [`senses`],
-//! [`senses_for`] or [`sense`], and about 7.6 MB more for one that also calls
-//! [`Sense::gloss`]. A program that calls none of them links neither table,
-//! and a build without the feature does not compile them at all.
+//! they are used, and each is linked by the call that reads it: about 6.9 MB
+//! for a program that calls [`senses`], [`senses_for`] or [`sense`], about
+//! 3.6 MB more for one that also calls [`Sense::related`], and about 7.6 MB
+//! more for one that also calls [`Sense::gloss`]. A program that calls none of
+//! them links no sense table, and a build without the feature does not compile
+//! them at all.
 //!
 //! # Case
 //!
@@ -594,9 +643,11 @@
 #![cfg_attr(
     not(feature = "senses"),
     doc = "
+[`Relation`]: #senses
 [`Sense`]: #senses
 [`Sense::gloss`]: #senses
 [`Sense::members`]: #senses
+[`Sense::related`]: #senses
 [`SynsetId`]: #senses
 [`WORDNET_EDITION`]: #senses
 [`sense`]: #senses
@@ -632,8 +683,8 @@ pub use lemma::{Lemma, Lemmas};
 pub use pos::PartOfSpeech;
 #[cfg(feature = "senses")]
 pub use sense::{
-    sense, senses, senses_for, ParseSynsetIdError, Sense, SenseMembers, Senses, SynsetId,
-    WORDNET_EDITION,
+    sense, senses, senses_for, ParseSynsetIdError, RelatedSense, RelatedSenses, Relation, Sense,
+    SenseMembers, Senses, SynsetId, WORDNET_EDITION,
 };
 pub use verb_form::{VerbForm, VerbForms};
 pub use verb_reading::{VerbReading, VerbReadings};

@@ -222,6 +222,53 @@ impl Sense {
         // Every synset has a gloss: the two tables have the same ids.
         value(data::GLOSSES, self.id.text().key()).unwrap_or_default()
     }
+
+    /// The senses one WordNet relation away from this one, each with the
+    /// [`Relation`] that leads to it.
+    ///
+    /// The relations are those WordNet states between synsets, and only four
+    /// kinds are read: similar, hypernym, hyponym and also-see. One step only:
+    /// a hypernym's own hypernym is not here, and comes from calling this
+    /// function on the hypernym. A sense without such relations gives nothing.
+    ///
+    /// The order is fixed: the [similar](Relation::Similar) senses, then the
+    /// [hypernyms](Relation::Hypernym), the [hyponyms](Relation::Hyponym) and
+    /// the [also-see](Relation::AlsoSee) senses, and within a kind the order
+    /// WordNet lists them in. It is not a ranking. No sense comes twice under
+    /// one relation, and a sense is never related to itself. A sense can come
+    /// under two relations: WordNet has a few pairs of verb senses that are
+    /// similar and are also hypernym and hyponym of each other.
+    ///
+    /// Each related sense is a [`Sense`] like any other, and [`sense`]
+    /// resolves its id to the same value. It is another synset than this
+    /// one: its members are synonyms of one another in its own meaning, not
+    /// in this sense's. A word can still be a member of both ("respire" is a
+    /// member of a sense of "breathe" and of the senses similar to it).
+    ///
+    /// ```
+    /// use moult::PartOfSpeech::Noun;
+    /// use moult::Relation::{Hypernym, Hyponym};
+    /// let customer = moult::senses_for("customer", Noun).next().unwrap();
+    /// assert_eq!(customer.members().collect::<Vec<_>>(), ["customer", "client"]);
+    ///
+    /// let related: Vec<_> = customer.related().collect();
+    /// assert_eq!(related[0].relation, Hypernym);
+    /// assert_eq!(related[0].sense.members().collect::<Vec<_>>(), ["consumer"]);
+    /// assert!(related[1..].iter().all(|r| r.relation == Hyponym));
+    /// assert_eq!(
+    ///     related[1].sense.members().collect::<Vec<_>>(),
+    ///     ["buyer", "purchaser", "emptor", "vendee"]
+    /// );
+    /// ```
+    ///
+    /// The relations are looked up on each call, without allocating; each
+    /// related sense is then looked up as the iterator reaches it. The
+    /// relations are a table of their own, and a program that never calls this
+    /// function does not link it (see [Senses](crate#senses)).
+    pub fn related(&self) -> RelatedSenses {
+        let links = value(data::SENSE_RELATIONS, self.id.text().key()).unwrap_or_default();
+        RelatedSenses { links }
+    }
 }
 
 impl fmt::Debug for Sense {
@@ -257,6 +304,110 @@ impl DoubleEndedIterator for SenseMembers {
 impl FusedIterator for SenseMembers {}
 
 impl fmt::Debug for SenseMembers {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_list().entries(self.clone()).finish()
+    }
+}
+
+/// How a related sense stands to the sense it was reached from: the kind of a
+/// WordNet relation between two synsets.
+///
+/// These are the kinds [`Sense::related`] reads, in the order it yields them.
+/// WordNet has other relations (part and whole, topic, cause, antonyms between
+/// words); they are not read. A later release may add kinds, so a `match` on
+/// a relation needs a wildcard arm.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
+pub enum Relation {
+    /// The related sense is close in meaning but is another synset, so
+    /// WordNet does not give its members as synonyms of this sense's.
+    /// WordNet states this between an adjective and the adjectives grouped
+    /// around it ("large": "ample", "bulky", "enormous"), and between verbs
+    /// ("breathe": "respire"). It holds both ways.
+    Similar,
+    /// The related sense is broader: this sense is a kind of it ("customer":
+    /// "consumer"). Nouns and verbs have hypernyms. A named thing has its
+    /// class as a hypernym too ("Department of State": "executive
+    /// department"); the pinned edition has no relation of its own for
+    /// instances.
+    Hypernym,
+    /// The related sense is narrower: it is a kind of this sense ("customer":
+    /// "buyer", "patron", "shopper"). The reverse of
+    /// [`Hypernym`](Relation::Hypernym): a sense is a hyponym of each of its
+    /// hypernyms.
+    Hyponym,
+    /// WordNet points from this sense to the related one as worth reading
+    /// too ("large": "considerable", "tall"). Nearly all are between
+    /// adjectives. It holds both ways.
+    AlsoSee,
+}
+
+impl Relation {
+    /// The relation a link of the table starts with: WordNet's pointer
+    /// symbols.
+    fn from_symbol(symbol: u8) -> Option<Relation> {
+        match symbol {
+            b'&' => Some(Relation::Similar),
+            b'@' => Some(Relation::Hypernym),
+            b'~' => Some(Relation::Hyponym),
+            b'^' => Some(Relation::AlsoSee),
+            _ => None,
+        }
+    }
+}
+
+/// A sense one relation away from another, from [`Sense::related`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RelatedSense {
+    /// How [`sense`](RelatedSense::sense) stands to the sense it was reached
+    /// from: [`Hypernym`](Relation::Hypernym) when it is the broader one.
+    pub relation: Relation,
+    /// The related sense.
+    pub sense: Sense,
+}
+
+/// The senses related to a [`Sense`], from [`Sense::related`]: an iterator of
+/// [`RelatedSense`] in the order set out there. It borrows from the tables
+/// and looks each sense up as it is asked for, without allocating.
+#[derive(Clone)]
+pub struct RelatedSenses {
+    /// The links not yet yielded, as the table writes them: a symbol and an
+    /// id each, separated by spaces.
+    links: &'static str,
+}
+
+impl Iterator for RelatedSenses {
+    type Item = RelatedSense;
+
+    fn next(&mut self) -> Option<RelatedSense> {
+        while !self.links.is_empty() {
+            let (link, rest) = self.links.split_once(' ').unwrap_or((self.links, ""));
+            self.links = rest;
+            // The symbol is one ASCII byte, so the id starts at byte 1.
+            let related = link.bytes().next().and_then(|symbol| {
+                let relation = Relation::from_symbol(symbol)?;
+                let key = link.get(1..)?;
+                let id = SynsetId::from_key(key)?;
+                let members = value(data::SYNSETS, key)?;
+                let sense = Sense { id, members };
+                Some(RelatedSense { relation, sense })
+            });
+            if related.is_some() {
+                return related;
+            }
+        }
+        None
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        // At most one sense per link left: a symbol, an id and a space each.
+        (0, Some((self.links.len() + 1) / (KEY_LEN + 2)))
+    }
+}
+
+impl FusedIterator for RelatedSenses {}
+
+impl fmt::Debug for RelatedSenses {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_list().entries(self.clone()).finish()
     }

@@ -1,10 +1,12 @@
 //! The sense lookup through the public API only: senses and their order,
-//! members and glosses, what is not a lemma, case, and synset ids.
+//! members and glosses, what is not a lemma, case, synset ids, and related
+//! senses.
 
 #![cfg(feature = "senses")]
 
 use moult::PartOfSpeech::{self, Adjective, Adverb, Noun, Verb};
-use moult::{ParseSynsetIdError, Sense, SynsetId};
+use moult::Relation::{self, AlsoSee, Hypernym, Hyponym, Similar};
+use moult::{ParseSynsetIdError, RelatedSense, Sense, SynsetId};
 
 fn all(lemma: &str) -> Vec<Sense> {
     moult::senses(lemma).collect()
@@ -403,4 +405,260 @@ fn iterators_are_cloneable_fused_and_bounded() {
     assert_eq!(members.clone().collect::<Vec<_>>(), ["chat bot"]);
     assert_eq!(members.next(), Some("chat bot"));
     assert!(members.next().is_none() && members.next_back().is_none());
+}
+
+/// The related senses of the sense `id` names, as `(relation, id)`.
+fn related(id: &str) -> Vec<(Relation, String)> {
+    by_id(id)
+        .related()
+        .map(|r| (r.relation, r.sense.id().to_string()))
+        .collect()
+}
+
+/// The first member of each sense related to `sense` by `relation`, in order.
+fn heads(sense: Sense, relation: Relation) -> Vec<&'static str> {
+    sense
+        .related()
+        .filter(|r| r.relation == relation)
+        .map(|r| r.sense.members().next().unwrap())
+        .collect()
+}
+
+/// Every member of every sense related to `sense`.
+fn related_words(sense: Sense) -> Vec<&'static str> {
+    sense.related().flat_map(|r| r.sense.members()).collect()
+}
+
+#[test]
+fn customer_reaches_its_broader_and_narrower_senses() {
+    let customer = moult::senses_for("customer", Noun).next().unwrap();
+    assert_eq!(members(customer), ["customer", "client"]);
+    assert_eq!(heads(customer, Hypernym), ["consumer"]);
+    assert_eq!(
+        heads(customer, Hyponym),
+        [
+            "buyer",
+            "guest",
+            "patron",
+            "policyholder",
+            "shopper",
+            "spender",
+            "subscriber",
+            "taker",
+            "warrantee",
+            "whoremaster"
+        ]
+    );
+    assert!(heads(customer, Similar).is_empty() && heads(customer, AlsoSee).is_empty());
+    let words = related_words(customer);
+    for word in ["buyer", "purchaser", "consumer", "patron", "shopper"] {
+        assert!(words.contains(&word), "{word}");
+    }
+    // The hypernym comes first, then the hyponyms.
+    assert_eq!(customer.related().next().unwrap().relation, Hypernym);
+}
+
+#[test]
+fn supplier_reaches_its_narrower_senses() {
+    let supplier = moult::senses_for("supplier", Noun).next().unwrap();
+    assert_eq!(members(supplier), ["supplier", "provider"]);
+    assert_eq!(heads(supplier, Hypernym), ["businessperson"]);
+    let words = related_words(supplier);
+    for word in ["distributor", "distributer", "purveyor", "caterer"] {
+        assert!(words.contains(&word), "{word}");
+    }
+}
+
+#[test]
+fn related_senses_come_by_kind_in_a_fixed_order() {
+    // WordNet lists this verb's hypernym before its similar sense; the
+    // similar sense still comes first.
+    assert_eq!(
+        related("oewn-00009624-v"),
+        [
+            (Similar, "oewn-01895810-v".to_string()),
+            (Hypernym, "oewn-00010047-v".to_string()),
+            (Hyponym, "oewn-00009877-v".to_string()),
+        ]
+    );
+    // A sense with all four kinds: "break, separate, split up, fall apart".
+    let kinds: Vec<Relation> = related("oewn-00334996-v")
+        .into_iter()
+        .map(|(relation, _)| relation)
+        .collect();
+    let rank = |r: &Relation| {
+        [Similar, Hypernym, Hyponym, AlsoSee]
+            .iter()
+            .position(|k| k == r)
+    };
+    assert!(
+        kinds.windows(2).all(|w| rank(&w[0]) <= rank(&w[1])),
+        "{kinds:?}"
+    );
+    for kind in [Similar, Hypernym, Hyponym, AlsoSee] {
+        assert!(kinds.contains(&kind), "{kind:?}");
+    }
+}
+
+#[test]
+fn adjectives_have_similar_and_also_see_senses() {
+    let large = by_id("oewn-01385012-a");
+    assert_eq!(members(large), ["large", "big"]);
+    // WordNet lists the also-see senses first; they come last.
+    let similar = heads(large, Similar);
+    assert_eq!(similar.len(), 48);
+    assert_eq!(similar[..3], ["ample", "astronomic", "bear-sized"]);
+    assert!(similar.contains(&"bulky") && similar.contains(&"enormous"));
+    assert_eq!(heads(large, AlsoSee), ["considerable", "tall"]);
+    assert!(heads(large, Hypernym).is_empty() && heads(large, Hyponym).is_empty());
+    let kinds: Vec<Relation> = large.related().map(|r| r.relation).collect();
+    assert_eq!(kinds[..48], [Similar; 48]);
+    assert_eq!(kinds[48..], [AlsoSee; 2]);
+    // An adjective and the adjectives around it are both adjectives here.
+    assert!(large
+        .related()
+        .all(|r| r.sense.part_of_speech() == Adjective));
+}
+
+#[test]
+fn verbs_have_similar_senses() {
+    let breathe = by_id("oewn-00001740-v");
+    assert_eq!(members(breathe)[0], "breathe");
+    assert_eq!(heads(breathe, Similar), ["respire", "respire"]);
+    // Two senses of "respire", not one sense twice.
+    let found = related("oewn-00001740-v");
+    assert_eq!(found[0], (Similar, "oewn-00002325-v".to_string()));
+    assert_eq!(found[1], (Similar, "oewn-00002573-v".to_string()));
+    // WordNet also files the second as a kind of breathing, so it comes
+    // again as a hyponym: once under each relation, never twice under one.
+    assert_eq!(found[2].0, Hypernym);
+    assert_eq!(found[3], (Hyponym, "oewn-00002573-v".to_string()));
+    for (i, link) in found.iter().enumerate() {
+        assert!(!found[..i].contains(link), "{link:?}");
+    }
+}
+
+#[test]
+fn a_named_thing_has_its_class_as_a_hypernym() {
+    // The pinned edition has no relation of its own for instances.
+    let state = by_id("oewn-08154738-n");
+    assert_eq!(members(state)[0], "Department of State");
+    assert_eq!(heads(state, Hypernym), ["executive department"]);
+}
+
+#[test]
+fn a_sense_without_relations_has_no_related_senses() {
+    // The adjective "able" and the adverb "a cappella" stand alone.
+    for id in ["oewn-00001740-a", "oewn-00001740-r"] {
+        let sense = by_id(id);
+        assert!(sense.related().next().is_none(), "{id}");
+        assert_eq!(sense.related().size_hint(), (0, Some(0)));
+        assert_eq!(format!("{:?}", sense.related()), "[]");
+    }
+    // The top of the noun hierarchy has hyponyms and no hypernym.
+    let entity = by_id("oewn-00001740-n");
+    assert_eq!(members(entity), ["entity"]);
+    assert_eq!(entity.related().count(), 3);
+    assert!(entity.related().all(|r| r.relation == Hyponym));
+}
+
+#[test]
+fn every_related_sense_resolves_from_its_id_and_points_back() {
+    let reverse = |relation| match relation {
+        Hypernym => Hyponym,
+        Hyponym => Hypernym,
+        other => other,
+    };
+    for lemma in ["customer", "supplier", "order", "large", "break", "port"] {
+        for sense in all(lemma) {
+            for r in sense.related() {
+                let id = r.sense.id();
+                assert_ne!(id, sense.id(), "{lemma}");
+                assert_eq!(moult::sense(id), Some(r.sense), "{id}");
+                assert_eq!(id.to_string().parse::<SynsetId>(), Ok(id));
+                assert!(!r.sense.gloss().is_empty(), "{id}");
+                let back = RelatedSense {
+                    relation: reverse(r.relation),
+                    sense,
+                };
+                assert!(r.sense.related().any(|b| b == back), "{id} {back:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn related_senses_are_one_step_only() {
+    // "consumer" is a hypernym of "customer", and its own hypernym "user" is
+    // not among the senses related to "customer".
+    let customer = moult::senses_for("customer", Noun).next().unwrap();
+    let consumer = customer.related().next().unwrap().sense;
+    let further: Vec<Sense> = consumer
+        .related()
+        .filter(|r| r.relation == Hypernym)
+        .map(|r| r.sense)
+        .collect();
+    assert!(!further.is_empty());
+    for sense in further {
+        assert!(customer.related().all(|r| r.sense != sense), "{sense:?}");
+    }
+}
+
+#[test]
+fn the_related_iterator_is_cloneable_fused_and_bounded() {
+    let customer = moult::senses_for("customer", Noun).next().unwrap();
+    let mut related = customer.related();
+    assert_eq!(related.size_hint(), (0, Some(11)));
+    let copy = related.clone();
+    assert_eq!(related.next().unwrap().relation, Hypernym);
+    assert_eq!(related.size_hint(), (0, Some(10)));
+    assert_eq!(related.by_ref().count(), 10);
+    assert!(related.next().is_none() && related.next().is_none());
+    assert_eq!(related.size_hint(), (0, Some(0)));
+    assert_eq!(copy.count(), 11);
+    // Looking the relations up again gives the same senses.
+    assert!(customer.related().eq(customer.related()));
+}
+
+#[test]
+fn debug_output_of_related_senses_has_no_gloss() {
+    let customer = moult::senses_for("customer", Noun).next().unwrap();
+    let first = customer.related().next().unwrap();
+    let text = format!("{first:?}");
+    assert!(
+        text.contains("Hypernym") && text.contains("oewn-09635878-n"),
+        "{text}"
+    );
+    assert!(text.contains("\"consumer\""), "{text}");
+    assert!(!text.contains(first.sense.gloss()), "{text}");
+    let list = format!("{:?}", customer.related());
+    assert!(
+        list.contains("Hyponym") && list.contains("\"shopper\""),
+        "{list}"
+    );
+    assert!(!list.contains(first.sense.gloss()), "{list}");
+}
+
+#[test]
+fn senses_of_one_entry_come_in_wordnets_sense_order() {
+    // The noun "customer" has one entry and one sense.
+    assert_eq!(ids("customer"), ["oewn-10004189-n"]);
+    // The noun "bass" has two entries: the low voice, then the fish. Each
+    // entry's senses keep their order, the first entry's first.
+    let bass: Vec<String> = moult::senses_for("bass", Noun)
+        .map(|s| s.id().to_string())
+        .collect();
+    assert_eq!(
+        bass,
+        [
+            "oewn-04994045-n",
+            "oewn-07045779-n",
+            "oewn-09861916-n",
+            "oewn-06885404-n",
+            "oewn-02806515-n",
+            "oewn-07793921-n",
+            "oewn-07793488-n",
+            "oewn-02568204-n",
+        ]
+    );
 }

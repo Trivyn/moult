@@ -75,6 +75,16 @@ pub fn render(manifest: &Manifest, wn: &Wordnet, an: &Analysis) -> String {
                 "longest index line:     {} bytes ({:?})",
                 s.longest_line.0, s.longest_line.1
             );
+            let _ = writeln!(w, "SENSE_RELATIONS lines:  {}", s.relation_lines);
+            let _ = writeln!(w, "  links:                {}", s.links);
+            for ((name, _), n) in senses::KINDS.iter().zip(s.links_by_kind) {
+                let _ = writeln!(w, "    {name}:{:pad$}{n}", "", pad = 14 - name.len());
+            }
+            let _ = writeln!(
+                w,
+                "  most links on one:    {} ({})",
+                s.most_links.0, s.most_links.1
+            );
         }
         Err(e) => {
             let _ = writeln!(w, "refused: {e}");
