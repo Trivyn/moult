@@ -27,8 +27,8 @@ All of them return a `Cow<'_, str>`, borrowed when the word comes back
 unchanged, so the common case allocates nothing.
 
 An optional feature, `senses`, adds a WordNet word-sense and synonym lookup:
-the senses of a lemma, each with a stable id, a gloss and its member lemmas
-(see [Senses](#senses)).
+the senses of a lemma, each with a stable id, a gloss, its member lemmas and
+the senses WordNet relates it to (see [Senses](#senses)).
 
 ## How it decides
 
@@ -388,7 +388,7 @@ Caveats:
 The `senses` feature is off by default. Enable it in `Cargo.toml`:
 
 ```toml
-moult = { version = "0.7", features = ["senses"] }
+moult = { version = "0.8", features = ["senses"] }
 ```
 
 `senses(lemma)` lists the senses WordNet gives a lemma, and
@@ -419,6 +419,31 @@ let sense = moult::sense(id).unwrap();
 assert_eq!(sense.members().collect::<Vec<_>>(), ["order", "purchase order"]);
 ```
 
+`Sense::related()` gives the senses one WordNet relation away from a sense,
+each with the relation that leads to it. The synonyms of "customer" are only
+"client"; the words a thesaurus would add sit in the neighbouring senses:
+
+```rust
+use moult::PartOfSpeech::Noun;
+
+let customer = moult::senses_for("customer", Noun).next().unwrap();
+for related in customer.related().take(4) {
+    let members = related.sense.members().collect::<Vec<_>>().join(", ");
+    println!("{:?}: {members}", related.relation);
+}
+// Hypernym: consumer
+// Hyponym: buyer, purchaser, emptor, vendee
+// Hyponym: guest
+// Hyponym: patron, frequenter
+```
+
+Four kinds of relation are read, and the related senses come in this order:
+`Similar` (close in meaning; WordNet states it between adjectives and between
+verbs), `Hypernym` (broader), `Hyponym` (narrower) and `AlsoSee`. Within a kind
+they keep WordNet's order. The order is fixed, so a caller can use the list as
+it comes, but it is not a ranking: moult does not score a related sense.
+`Relation` is non-exhaustive, so a `match` on it needs a wildcard arm.
+
 What the lookup does and does not do:
 
 - The input is a lemma as WordNet writes it, matched whole and
@@ -432,8 +457,21 @@ What the lookup does and does not do:
   `singularize_phrase("purchase orders")` and then `senses`.
 - Order: noun senses, then verb, adjective (WordNet's adjective satellites
   count as adjectives) and adverb senses. Within a part of speech the order is
-  WordNet's own. It is not a ranking by frequency, and moult does not choose
-  between senses.
+  Open English WordNet's sense order for the lemma: the order of the senses
+  under its entry in the release. It is not a ranking by frequency, and moult
+  does not choose between senses. Two cases join more than one entry: a
+  spelling WordNet has in two cases ("state" and "State"; the lower-case
+  one's senses come first), and the fifty or so lemmas with two entries in one
+  part of speech (the noun "bass", a low voice and a fish; the entries follow
+  one another in the order of the release).
+- Related senses are one step away. `related()` on a related sense takes the
+  next step; moult does not walk the hierarchy. Hypernym and hyponym mirror
+  each other, and similar and also-see hold both ways. The pinned edition has
+  no relation of its own for named instances: "Department of State" has
+  "executive department" as a plain hypernym. A related sense is another
+  synset, though a word can be a member of both ("respire" is in a sense of
+  "breathe" and in the senses similar to it). A sense with none of the four
+  relations gives nothing.
 - Members and glosses come back exactly as WordNet writes them, in WordNet's
   case ("Department of State") and with multiword members ("purchase order")
   intact.
@@ -449,12 +487,13 @@ changes removed 24 to 39 ids each; the 2025 edition, which cut the vocabulary
 back, removed 13,134 of about 120,000. Each release that moves the pinned
 edition lists the removed ids in [CHANGELOG.md](CHANGELOG.md).
 
-Relations between synsets (hypernyms and the like), usage examples, similarity
-and choosing a sense are not part of it.
+WordNet's other relations (part and whole, topic, cause, antonyms, words
+derived from one another), walks of more than one step, usage examples,
+similarity scores and choosing a sense are not part of it.
 
 ## Cost
 
-Measured for 0.7.0 with `cargo xtask size` (macOS arm64, rustc 1.98.1; numbers
+Measured for 0.8.0 with `cargo xtask size` (macOS arm64, rustc 1.98.1; numbers
 vary by target and toolchain):
 
 | Measure | Value |
@@ -465,13 +504,14 @@ vary by target and toolchain):
 | Same, with `past_tense`, `past_participle` and their `_forms` also linked | +1.16 MB |
 | Same, with the `senses` feature on and the lookup not called | +0.61 MB |
 | First row, with `senses` also linked (feature on; members, no glosses) | +7.48 MB |
-| Same, with `gloss()` also linked | +15.13 MB |
-| Clean build time, `-p moult`, debug | 0.5 s |
-| Clean build time, `-p moult`, release | 0.7 s |
+| The `senses` row, with `related()` also linked (relations, no glosses) | +11.03 MB |
+| The `senses` row, with `gloss()` also linked (glosses, no relations) | +15.13 MB |
+| Clean build time, `-p moult`, debug | 0.4 s |
+| Clean build time, `-p moult`, release | 0.6 s |
 | Clean build time, `-p moult --features senses`, debug | 0.6 s |
 | Clean build time, `-p moult --features senses`, release | 0.9 s |
-| `.crate` size | 5.66 MB (56.6% of the crates.io 10 MB limit) |
-| Source size of `src/` | 15.67 MB |
+| `.crate` size | 6.64 MB (66.4% of the crates.io 10 MB limit) |
+| Source size of `src/` | 19.20 MB |
 
 The word tables are always compiled in, and the linker drops what a program
 does not call. A program using only the noun functions does not link the verb,
@@ -481,14 +521,24 @@ lemmatization, and the past functions another 0.02 MB.
 
 With the `senses` feature off, the API, the binary size and the build time are
 those of the crate without it. The sense tables ship in the package whether or
-not the feature is on, so the `.crate` grows from 0.43 MB to 5.66 MB, 56.6% of
-the 10 MB crates.io limit. With the feature on, a program that calls `senses`,
-`senses_for` or `sense` pays 6.87 MB of binary for the index and member tables
-(+7.48 MB against +0.61 MB in the table), and 7.65 MB more once it calls
-`gloss()`, 14.51 MB in all. A program that enables
-the feature but never calls the lookup pays nothing, as the linker drops the
-tables: its binary is within 16 bytes of the same program built with the
-feature off.
+not the feature is on, so the `.crate` is 6.64 MB, 66.4% of the 10 MB
+crates.io limit (0.43 MB before the sense tables, 5.66 MB in 0.7.0; the
+relations table adds 0.97 MB). With the feature on, each table is linked by
+the call that reads it. A program that calls `senses`, `senses_for` or `sense`
+pays 6.87 MB of binary for the index and member tables (+7.48 MB against
++0.61 MB in the table). `related()` adds 3.55 MB for the relations table, and
+`gloss()` adds 7.65 MB for the glosses; a program that calls both pays
+about 18.1 MB for the sense tables, on top of the 0.61 MB of the noun
+functions. A program that enables the feature but never calls the lookup
+pays nothing, as the linker drops the tables: its binary is within 16 bytes of
+the same program built with the feature off. A program that calls `senses` but
+never `related()` does not link the relations table.
+
+A lookup is a binary search in a table and allocates nothing. On an Apple M5
+Pro, over every synset: `sense(id)` takes about 0.32 µs, `related()` about
+0.72 µs before the first related sense is read, and each related sense read
+about 0.36 µs more, the cost of resolving it. Reading all the related senses
+of a sense takes 1.4 µs on average, for 1.9 related senses.
 
 ## Data
 
@@ -500,10 +550,11 @@ deliberate change, made separately from other work. `src/others.txt` lists the
 words ending in `s` that WordNet lists only under parts of speech other than
 noun, such as verbs, adjectives and adverbs ("perhaps", "besides", "alas"), so the opt-in unknown-word guess leaves them alone.
 
-The sense lookup reads three more generated tables: `src/sense_index.txt`
+The sense lookup reads four more generated tables: `src/sense_index.txt`
 (each lower-cased lemma, spaces kept, with the ids of its synsets),
-`src/synsets.txt` (each synset id with its member lemmas) and `src/glosses.txt`
-(each synset id with its gloss). They come from the same pinned release, are
+`src/synsets.txt` (each synset id with its member lemmas), `src/glosses.txt`
+(each synset id with its gloss) and `src/sense_relations.txt` (each synset id
+with the ids of its related synsets). They come from the same pinned release, are
 committed, and ship in the package whether or not the `senses` feature is on.
 
 The verb tables `VERB_PARTS` (which forms a spelling moult already reaches can

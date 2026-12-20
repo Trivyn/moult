@@ -6,6 +6,81 @@ All notable changes to this crate are recorded here. The format follows
 Every release entry has a `Host storage compatibility` subsection. It is also
 copied into the annotated release-tag notes.
 
+## [0.8.0] - 2026-12-19
+
+### Added
+
+- Related senses, under the existing `senses` feature. `Sense::related()`
+  gives the senses one WordNet relation away from a sense, as an iterator of
+  `RelatedSense { relation, sense }`. `Relation` has four kinds: `Similar`,
+  `Hypernym` (broader), `Hyponym` (narrower) and `AlsoSee`. From the noun
+  "customer" (members "customer", "client") the related senses reach
+  "consumer" by hypernym and "buyer", "purchaser", "patron" and "shopper" by
+  hyponym. Each related sense is an ordinary `Sense`: `members()`,
+  `part_of_speech()`, `id()` and `gloss()` work as before, and `sense(id)`
+  resolves its id to the same value.
+- The order is fixed and documented: similar, then hypernym, hyponym and
+  also-see, and within a kind the order WordNet lists them in. It is not a
+  ranking; the crate does not score or choose. One step only: `related()` on a
+  related sense takes the next. Hypernym and hyponym mirror each other and
+  similar and also-see hold both ways, and the generator refuses a release
+  where they do not. No sense comes twice under one relation. A sense can
+  come under two: WordNet has 27 pairs of verb senses that are similar and
+  are also hypernym and hyponym of each other ("breathe" and one sense of
+  "respire").
+- All four parts of speech are covered: hypernyms and hyponyms for nouns and
+  verbs, similar senses for adjectives and verbs, also-see mostly for
+  adjectives. 99,047 of the 107,535 synsets have at least one related sense,
+  202,326 links in all (hypernym and hyponym 88,106 each, similar 23,146,
+  also-see 2,968).
+- Open English WordNet 2026 has no instance hypernym or instance hyponym
+  relation: a named thing has its class as a plain hypernym ("Department of
+  State": "executive department"), so there is no kind for instances.
+  `Relation` is
+  `#[non_exhaustive]`, and the generator stops on a relation type it does not
+  know, so a later edition that marks instances gets a kind of its own instead
+  of being dropped.
+- A fourth generated sense table, `src/sense_relations.txt` (synset id to the
+  ids of its related synsets, each with the symbol of its relation), derived
+  by `cargo xtask gen-data` from the pinned release. `LICENSE-DATA` describes
+  the derivation. The other tables are byte-identical to 0.7.0.
+- The crate docs now state the order of `senses` and `senses_for` within a
+  part of speech in full. It is Open English WordNet's sense order for the
+  lemma: the order of the senses under the lemma's entry in the release, which
+  carries no other sense number. Two cases join more than one entry: a
+  spelling in two cases ("state", "State"; the lower-case spelling's senses
+  first) and the 53 lemmas with two entries in one part of speech (the noun
+  "bass"; the entries in the order of the release). The behaviour is that of
+  0.7.0; only the documentation and a test are new.
+- Cost: with the feature off, the API, binary size and compile time are
+  unchanged. The new table ships in the package either way, so the `.crate`
+  grows from 5.66 MB to 6.64 MB (66.4% of the crates.io limit) and `src/` from
+  15.67 MB to 19.20 MB. With the feature on, the relations table is linked
+  only by `related()`: a stripped release binary that calls it is 3.55 MB
+  larger, and one that calls `senses` but not `related()` is the size it was
+  in 0.7.0 (+7.48 MB over the program without moult). `cargo xtask size`
+  measures both and fails if the table is linked without the call. A call
+  allocates nothing: about 0.72 µs for `related()` and about 0.36 µs for each
+  related sense read (Apple M5 Pro, averaged over every synset).
+- Out of scope: words derived from one another ("supplier", "supply").
+  WordNet states derivation between the words of senses, not between senses,
+  so it needs a table and a call of its own: 73,518 links over 49,546 word
+  senses, about 2.45 MB of source and 0.85 MB of package. It is left out until
+  there is a measured need. Also out: antonyms, WordNet's other synset
+  relations (part and whole, topic, cause), walks of more than one step, and
+  any ranking or similarity score.
+
+### Host storage compatibility
+
+None. The pinned edition stays Open English WordNet 2026: no synset id is
+removed (0), no synset's members or gloss change (0), and no existing function
+changes its output. The crate has no storage of its own.
+
+For hosts that start to store what the new call returns: the order of
+`Sense::related()` and the names of the `Relation` kinds are documented shape.
+A later change to either, or an edition that adds or removes relations, will
+be recorded in this subsection. No host migration is required.
+
 ## [0.7.0] - 2026-12-18
 
 ### Added

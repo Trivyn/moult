@@ -2,11 +2,14 @@
 //! bytes, compile time, source bytes and packaged bytes. Every probe is built
 //! in a throwaway crate under `target/size-probe` so the workspace is untouched.
 //!
-//! The `senses` feature is measured three ways, each a superset of the plain
+//! The `senses` feature is measured four ways, each a superset of the plain
 //! `singularize` + `pluralize` probe: feature on with the lookup not called
 //! (must be byte-identical to the plain probe, or `run` fails), feature on with
-//! `senses` called (member tables linked), and the same with `gloss()` also
-//! called (gloss table linked). Clean build times are taken with and without
+//! `senses` called (member tables linked), the same with `related()` also
+//! called (relations table linked, no gloss; `run` fails unless the probe that
+//! never calls `related()` is smaller by at least `RELATIONS_MIN_SAVING`), and
+//! the same as `senses` with `gloss()` also called (gloss table linked). Clean
+//! build times are taken with and without
 //! the feature. The package size is also shown as a share of the crates.io
 //! 10 MB limit.
 
@@ -73,6 +76,36 @@ const WITH_SENSES_MAIN: &str = r#"fn main() {
             sense.part_of_speech(),
             members.join(", ")
         );
+    }
+}
+"#;
+
+/// Least size, in bytes, that a program which never calls `related()` must save
+/// against one that does. The relations table is 3.5 MB, so this shows it is
+/// not linked.
+const RELATIONS_MIN_SAVING: i64 = 3_000_000;
+
+const WITH_RELATED_MAIN: &str = r#"fn main() {
+    let word = std::env::args().nth(1).unwrap_or_else(|| "cities".to_string());
+    println!("{}", moult::singularize(&word));
+    println!("{}", moult::pluralize(&word));
+    for sense in moult::senses(&word) {
+        let members: Vec<&str> = sense.members().collect();
+        println!(
+            "{} {:?} {}",
+            sense.id(),
+            sense.part_of_speech(),
+            members.join(", ")
+        );
+        for related in sense.related() {
+            let members: Vec<&str> = related.sense.members().collect();
+            println!(
+                "{:?} {} {}",
+                related.relation,
+                related.sense.id(),
+                members.join(", ")
+            );
+        }
     }
 }
 "#;
@@ -281,6 +314,15 @@ pub fn run() -> Result<(), String> {
         &bin_target,
     )?;
     let senses_delta = with_senses as i64 - without as i64;
+    let with_related = probe_binary(
+        &probes,
+        "with-related",
+        WITH_RELATED_MAIN,
+        Some(&root),
+        &senses_feature,
+        &bin_target,
+    )?;
+    let related_delta = with_related as i64 - with_senses as i64;
     let with_glosses = probe_binary(
         &probes,
         "with-glosses",
@@ -314,6 +356,7 @@ pub fn run() -> Result<(), String> {
     let sense_index = file_len(&src.join("sense_index.txt"))?;
     let synsets = file_len(&src.join("synsets.txt"))?;
     let glosses = file_len(&src.join("glosses.txt"))?;
+    let sense_relations = file_len(&src.join("sense_relations.txt"))?;
     let src_total = tree_len(&src)?;
 
     // 4. Packaged size. Honours CARGO_TARGET_DIR, which cargo package writes to.
@@ -394,6 +437,14 @@ pub fn run() -> Result<(), String> {
         senses_delta as f64 / 1_000_000.0
     );
     println!(
+        "  with related    {with_related:>12} bytes  {:>7.2} MB",
+        mb(with_related)
+    );
+    println!(
+        "  related delta   {related_delta:>12} bytes  {:>7.2} MB  (the above + related(); relations table linked, no gloss; relative to with senses)",
+        related_delta as f64 / 1_000_000.0
+    );
+    println!(
         "  with glosses    {with_glosses:>12} bytes  {:>7.2} MB",
         mb(with_glosses)
     );
@@ -416,6 +467,7 @@ pub fn run() -> Result<(), String> {
     println!("  src/sense_index.txt {sense_index:>8} bytes");
     println!("  src/synsets.txt {synsets:>12} bytes");
     println!("  src/glosses.txt {glosses:>12} bytes");
+    println!("  src/sense_relations.txt {sense_relations:>5} bytes");
     println!("  src/ total      {src_total:>12} bytes");
     println!();
     println!("package: `cargo package -p moult --allow-dirty --no-verify`");
@@ -430,6 +482,11 @@ pub fn run() -> Result<(), String> {
     if !unused_identical {
         return Err(format!(
             "feature `senses` enabled but unused changed the binary: {with_senses_unused} bytes against {with_senses_absent} bytes (more than {UNUSED_TOLERANCE})"
+        ));
+    }
+    if with_senses as i64 + RELATIONS_MIN_SAVING > with_related as i64 {
+        return Err(format!(
+            "relations table linked into a program that never calls `related()`: {with_senses} bytes against {with_related} bytes (expected at least {RELATIONS_MIN_SAVING} fewer)"
         ));
     }
     Ok(())

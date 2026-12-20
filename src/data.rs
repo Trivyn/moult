@@ -17,6 +17,7 @@
 //! - sense_index.txt sha256: 5dc58ff55074e209676ebdf0f376ffbd269e3656a58c3730b05fa99ad51e95ff
 //! - synsets.txt sha256: fda29e400b22bf7fe46458e5fb6a93b15bb2ea6530e825950a72ab8658100137
 //! - glosses.txt sha256: c5158494f5121d91683bf5c7e6b37a5f10112efca1900dca1aac1a85978fff0c
+//! - sense_relations.txt sha256: 34f2d37ca9d5ffe0e6b23fd870c3225f711957ac778740cb3e0f817176300e02
 //!
 //! Counts:
 //!
@@ -37,6 +38,7 @@
 //! - SENSE_INDEX: 127365
 //! - SYNSETS: 107535
 //! - GLOSSES: 107535
+//! - SENSE_RELATIONS: 99047
 //!
 //! Mechanical transforms, and no others:
 //!
@@ -72,8 +74,17 @@
 //!   the order of `members`, separated by `|`; a repeated spelling is dropped
 //! - GLOSSES has one line for every synset: its id without the `oewn-`
 //!   prefix, a tab, and the text of its first definition, unchanged
-//! - duplicates are removed and every table is sorted by byte order (the
-//!   sense tables by the bytes of the text before the tab)
+//! - SENSE_RELATIONS has one line for every synset that has a similar,
+//!   hypernym, hyponym or also-see relation: its id without the `oewn-`
+//!   prefix, a tab, and one link per relation separated by spaces; a link is
+//!   `&` (similar), `@` (hypernym), `~` (hyponym) or `^` (also see) followed
+//!   by the target synset's id without the prefix; the links come similar
+//!   first, then hypernym, hyponym and also-see, and within a kind in
+//!   WordNet's order; the release's other relation types are left out, and a
+//!   type the generator does not list stops it
+//! - duplicates are removed (a repeated relation link stops the generator
+//!   instead) and every table is sorted by byte order (the sense tables by
+//!   the bytes of the text before the tab)
 
 /// Every noun lemma written in lower case, one per line, `\n`-terminated,
 /// sorted by byte order (`nouns.txt`).
@@ -130,6 +141,14 @@ pub(crate) static SYNSETS: &str = include_str!("synsets.txt");
 /// `id<TAB>gloss` line per synset, sorted by id (`glosses.txt`).
 #[cfg(feature = "senses")]
 pub(crate) static GLOSSES: &str = include_str!("glosses.txt");
+
+/// The synsets directly related to each synset: one `id<TAB>links` line per
+/// synset that has a link, sorted by id, the links separated by spaces
+/// (`sense_relations.txt`). A link is a symbol (`&` similar, `@` hypernym,
+/// `~` hyponym, `^` also see) and the target's id, similar links first, then
+/// hypernym, hyponym and also-see, each in WordNet's order.
+#[cfg(feature = "senses")]
+pub(crate) static SENSE_RELATIONS: &str = include_str!("sense_relations.txt");
 
 /// The edition of the pinned release the sense tables are generated from.
 #[cfg(feature = "senses")]

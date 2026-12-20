@@ -99,10 +99,13 @@
     <Synset id="oewn-00000001-n" ili="" members="e-lantern-n" partOfSpeech="n">
       <Definition>a light in a case that can be carried</Definition>
       <Example>she lit the lantern</Example>
+      <SynsetRelation relType="mero_part" target="oewn-00000003-n"/>
+      <SynsetRelation relType="hyponym" target="oewn-00000002-n"/>
     </Synset>
     <Synset id="oewn-00000002-n" ili="" members="e-ferry-n" partOfSpeech="n">
       <Definition>a boat that carries people over a river</Definition>
       <Definition>the first definition is the one kept</Definition>
+      <SynsetRelation relType="hypernym" target="oewn-00000001-n"/>
     </Synset>
     <Synset id="oewn-00000003-n" ili="" members="e-ferry-n" partOfSpeech="n">
       <Definition>the place where such a boat lands</Definition>
@@ -113,6 +116,7 @@
     </Synset>
     <Synset id="oewn-00000005-v" ili="" members="e-quill-v" partOfSpeech="v">
       <Definition>roll into small tubes</Definition>
+      <SynsetRelation relType="hyponym" target="oewn-00000004-v"/>
     </Synset>
     <Synset id="oewn-00000006-n" ili="" members="e-goose-n" partOfSpeech="n">
       <Definition>a male goose</Definition>
